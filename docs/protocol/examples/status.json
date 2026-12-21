@@ -1,0 +1,6 @@
+{
+  "type": "escrow.status.request",
+  "order_id": "abababababababababababababababababababababababababababababababab",
+  "revision": 0,
+  "request_id": "1111111111111111111111111111111111111111111111111111111111111111"
+}

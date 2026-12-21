@@ -1,0 +1,212 @@
+swagger: "2.0"
+info:
+  title: LocalPleb LEP-01 regtest messages and local chain view
+  version: "3.0.0"
+  description: |
+    Only the funding lookup is HTTP. All order messages are visible NIP-17
+    kind 14 content, sealed in kind 13 and wrapped separately in kind 1059
+    for each recipient. Discover signed kind 10050 inboxes. Authenticate
+    the seal, wrapper, canonical rumor ID, participants, tags and latest
+    revision before interpreting content. Never infer an actor from JSON.
+    See LEP-01, LEP-02 and LEP-03 for canonical serialization and checks.
+host: 127.0.0.1:8080
+schemes: [http]
+produces: [application/json]
+x-nip17:
+  discovery: 10050
+  wrapper: 1059
+  seal: 13
+  rumor: 14
+  tags: [p, subject, e, localpleb-order, localpleb-escrow-init-v3, localpleb-escrow-direct-v3, localpleb-regtest-v1]
+  direct: 'Use DirectInit, three ordered p tags, localpleb-order and ["localpleb-escrow-direct-v3","1"]. No subject.'
+  commands:
+    /status: escrow.status.request
+    /fulfilled: escrow.fulfilled
+    /release: escrow.release.request
+    /refund: escrow.refund.request
+    /dispute: escrow.dispute.open
+  evidence: Literal /evidence followed by the statement in the disputed order room.
+  claim: /claim designates an authorized signing tool, not a spend instruction.
+paths:
+  /regtest/coin/{txid}/{vout}:
+    get:
+      operationId: getRegtestCoin
+      summary: Read a confirmed non-coinbase output, excluding mempool spends.
+      parameters:
+        - {in: path, name: txid, required: true, type: string, pattern: '^[0-9a-f]{64}$'}
+        - {in: path, name: vout, required: true, type: integer, minimum: 0, maximum: 2147483647}
+      responses:
+        "200":
+          description: Compare with the locally rebuilt contract and authenticated receipt.
+          schema: {$ref: '#/definitions/Coin'}
+        "403": {description: Not a local request}
+        "404": {description: "Missing, spent, coinbase or unconfirmed output"}
+        "503": {description: "Invalid request, unavailable Core, wrong network or unstable tip"}
+definitions:
+  Id: {type: string, pattern: '^[0-9a-f]{64}$'}
+  Nonce: {type: string, pattern: '^((02|03)[0-9a-f]{64}){2}$'}
+  Sats: {type: integer, format: int64, minimum: 1}
+  Npub: {type: string, pattern: '^npub1[a-z0-9]{58}$'}
+  Coin:
+    type: object
+    required: [network, txid, index, tip, confirmations, script, sats]
+    properties:
+      network: {type: string, enum: [regtest]}
+      txid: {$ref: '#/definitions/Id'}
+      index: {type: integer, minimum: 0}
+      tip: {type: integer, minimum: 1}
+      confirmations: {type: integer, minimum: 1}
+      script: {type: string, pattern: '^([0-9a-f]{2})+$'}
+      sats: {$ref: '#/definitions/Sats'}
+  Init:
+    type: object
+    additionalProperties: false
+    description: Initiator only. Its canonical rumor ID is OrderId. Never send a nonce seed.
+    required: [Type, Protocol, Network, Asset, Unit, Amount, Initiator, Counterparty, Mediator,
+               ListingId, Description, DisputeBlocks, SessionId, ExpiresAt, PublicNonce]
+    properties:
+      Type: {type: string, enum: [escrow.init]}
+      Protocol: {type: string, enum: [LEP-01]}
+      Network: {type: string, enum: [regtest]}
+      Asset: {type: string, enum: [BTC]}
+      Unit: {type: string, enum: [sats]}
+      Amount: {$ref: '#/definitions/Sats'}
+      Initiator: {$ref: '#/definitions/Npub'}
+      Counterparty: {$ref: '#/definitions/Npub'}
+      Mediator: {$ref: '#/definitions/Npub'}
+      ListingId: {$ref: '#/definitions/Id'}
+      Description: {type: string}
+      DisputeBlocks: {type: integer, enum: [144]}
+      SessionId: {$ref: '#/definitions/Id'}
+      ExpiresAt: {type: integer, format: int64, minimum: 1}
+      PublicNonce: {$ref: '#/definitions/Nonce'}
+  DirectInit:
+    type: object
+    additionalProperties: false
+    description: Initiator only. Direct terms without a listing. Verify exact serialization and role bindings per LEP-01.
+    required: [Type, Protocol, Network, Asset, Unit, Amount, Initiator, Counterparty, Mediator,
+               Description, DisputeBlocks, SessionId, ExpiresAt, PublicNonce]
+    properties:
+      Type: {type: string, enum: [escrow.init]}
+      Protocol: {type: string, enum: [LEP-01]}
+      Network: {type: string, enum: [regtest]}
+      Asset: {type: string, enum: [BTC]}
+      Unit: {type: string, enum: [sats]}
+      Amount: {type: integer, minimum: 730, maximum: 16777216}
+      Initiator: {$ref: '#/definitions/Npub'}
+      Counterparty: {$ref: '#/definitions/Npub'}
+      Mediator: {$ref: '#/definitions/Npub'}
+      Description: {type: string, minLength: 1, maxLength: 1000}
+      DisputeBlocks: {type: integer, enum: [144]}
+      SessionId: {$ref: '#/definitions/Id'}
+      ExpiresAt: {type: integer, format: int64, minimum: 1}
+      PublicNonce: {$ref: '#/definitions/Nonce'}
+  Command:
+    description: Authenticated localpleb-command tag accompanying literal slash text or Action.
+    type: object
+    additionalProperties: false
+    required: [type, order_id, revision, request_id]
+    properties:
+      type: {type: string, enum: [escrow.status.request, escrow.fulfilled, escrow.release.request,
+                                escrow.refund.request, escrow.dispute.open]}
+      order_id: {$ref: '#/definitions/Id'}
+      revision: {type: integer, format: int64, minimum: 0}
+      request_id: {$ref: '#/definitions/Id'}
+  Action:
+    type: object
+    additionalProperties: false
+    required: [Type, Command, OrderId, Revision, RequestId]
+    properties:
+      Type: {type: string, enum: [escrow.status, escrow.fulfilled, escrow.release, escrow.refund, escrow.dispute]}
+      Command: {type: string, enum: [/status, /fulfilled, /release, /refund, /dispute]}
+      OrderId: {$ref: '#/definitions/Id'}
+      Revision: {type: integer, minimum: 0}
+      RequestId: {$ref: '#/definitions/Id'}
+  Contribution:
+    type: object
+    additionalProperties: false
+    description: Counterparty only. Exactly one of PayoutSat or RefundSat according to Type.
+    required: [Type, OrderId, Revision, SessionId, ExpiresAt, TxId, Destination, FeeSat, PSBT,
+               PublicNonce, InitiatorNonce, PartialSignature, FundingTxId, Vout, InputSat, UnsignedTx]
+    properties:
+      Type: {type: string, enum: [escrow.fulfilled, escrow.refund]}
+      OrderId: {$ref: '#/definitions/Id'}
+      Revision: {type: integer, minimum: 1}
+      SessionId: {$ref: '#/definitions/Id'}
+      ExpiresAt: {type: integer, format: int64}
+      TxId: {$ref: '#/definitions/Id'}
+      Destination: {type: string}
+      PayoutSat: {$ref: '#/definitions/Sats'}
+      RefundSat: {$ref: '#/definitions/Sats'}
+      FeeSat: {type: integer, enum: [222]}
+      PSBT: {type: string, format: byte}
+      PublicNonce: {$ref: '#/definitions/Nonce'}
+      InitiatorNonce: {$ref: '#/definitions/Nonce'}
+      PartialSignature: {$ref: '#/definitions/Id'}
+      FundingTxId: {$ref: '#/definitions/Id'}
+      Vout: {type: integer, minimum: 0}
+      InputSat: {$ref: '#/definitions/Sats'}
+      UnsignedTx: {type: string, pattern: '^([0-9a-f]{2})+$'}
+  Settlement:
+    type: object
+    additionalProperties: false
+    description: Initiator signs cooperative settlement. Only the awarded trader signs a mediated claim.
+    required: [Type, OrderId, Revision, SessionId, Reference, TxId, SignedTx]
+    properties:
+      Type: {type: string, enum: [escrow.release, escrow.refund.accept, escrow.claim.refund, escrow.claim.payout]}
+      OrderId: {$ref: '#/definitions/Id'}
+      Revision: {type: integer, minimum: 1}
+      SessionId: {$ref: '#/definitions/Id'}
+      Reference: {$ref: '#/definitions/Id'}
+      TxId: {$ref: '#/definitions/Id'}
+      SignedTx: {type: string, pattern: '^([0-9a-f]{2})+$'}
+  Tools:
+    type: array
+    items: {type: string, enum: [/status, /fulfilled, /release, /refund, /dispute, /claim]}
+  Mediator:
+    type: object
+    description: Phase-specific fields must match the verified metadata. A broadcast is not confirmation.
+    required: [Type, OrderId, Revision, Status, Commands]
+    properties:
+      Type: {type: string, enum: [escrow.contract, escrow.update, escrow.resolution,
+                                 escrow.broadcast, escrow.completed, escrow.refunded]}
+      OrderId: {$ref: '#/definitions/Id'}
+      Revision: {type: integer, minimum: 1}
+      Status: {type: string, enum: [pending, unconfirmed, output_missing, ready, confirmed, fulfilled,
+                                 release_requested, refund_requested, refund_ready, disputed, resolved,
+                                 broadcast, completed, refunded]}
+      Commands:
+        type: object
+        additionalProperties: false
+        properties:
+          Initiator: {$ref: '#/definitions/Tools'}
+          Counterparty: {$ref: '#/definitions/Tools'}
+      Network: {type: string, enum: [regtest]}
+      Asset: {type: string, enum: [BTC]}
+      Unit: {type: string, enum: [sats]}
+      Amount: {$ref: '#/definitions/Sats'}
+      Address: {type: string}
+      TxId: {$ref: '#/definitions/Id'}
+      Vout: {type: integer, minimum: 0}
+      Confirmations: {type: integer, minimum: 0}
+      MediationUnlockHeight: {type: integer, minimum: 1}
+      Validation: {type: object}
+      Reference: {$ref: '#/definitions/Id'}
+      SessionId: {$ref: '#/definitions/Id'}
+      ExpiresAt: {type: integer, format: int64}
+      Outcome: {type: string, enum: [refund, payout]}
+      Reason: {type: string, maxLength: 500}
+      Review: {$ref: '#/definitions/Id'}
+      Destination: {type: string}
+      InputSat: {$ref: '#/definitions/Sats'}
+      PayoutSat: {$ref: '#/definitions/Sats'}
+      RefundSat: {$ref: '#/definitions/Sats'}
+      FeeSat: {type: integer, enum: [222, 400]}
+      UnsignedTx: {type: string}
+      PSBT: {type: string, format: byte}
+      MediatorSignature: {type: string, pattern: '^[0-9a-f]{128}$'}
+      SettlementTxId: {$ref: '#/definitions/Id'}
+      SettlementConfirmations: {type: integer, minimum: 0}
+      Path: {type: string, enum: [mediated]}
+      RequestedBy: {type: string}
+      Error: {type: string}
