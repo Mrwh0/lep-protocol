@@ -4,6 +4,8 @@ import com.localpleb.shared.crypto.encodeNostrBech32
 import com.localpleb.shared.nostr.models.NostrEnvelope
 import com.localpleb.shared.nostr.models.ProductContent
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -14,9 +16,28 @@ internal const val EXTERNAL_PRODUCT = "localpleb-escrow-init-v2"
 const val INITIATOR = "Initiator"
 internal const val COUNTERPARTY = "Counterparty"
 
-internal fun NostrEnvelope.validateInitial(body: String, session: String): String {
-    require(content == initialContent(body, session, createdAt, initialPublicNonce()))
-    return initialKeyReference(body, session)
+internal fun String.onChain(network: BitcoinNetwork): String {
+    network.requireSigning()
+    if (network == BitcoinNetwork.REGTEST) return this
+    val fields = Json.parseToJsonElement(this).jsonObject
+    return proposalJson.encodeToString(JsonObject(fields + mapOf(
+        "Network" to JsonPrimitive(network.id), "Genesis" to JsonPrimitive(network.genesis))))
+}
+
+internal fun NostrEnvelope.escrowNetwork(): BitcoinNetwork {
+    val fields = Json.parseToJsonElement(content).jsonObject
+    val network = BitcoinNetwork.entries.single { fields["Network"] == JsonPrimitive(it.id) }
+    network.requireSigning()
+    if (network != BitcoinNetwork.REGTEST) {
+        require(hasMediatedPolicy() && fields["Genesis"] == JsonPrimitive(network.genesis))
+    }
+    return network
+}
+
+internal fun NostrEnvelope.validateInitial(body: String, session: String, network: BitcoinNetwork): String {
+    val terms = body.onChain(network)
+    require(content == initialContent(terms, session, createdAt, initialPublicNonce()))
+    return initialKeyReference(terms, session, network)
 }
 
 // The seal identifies the funder. The signed listing can belong to either trader.

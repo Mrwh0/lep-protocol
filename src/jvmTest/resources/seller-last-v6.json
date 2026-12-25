@@ -1,0 +1,116 @@
+{
+    "warning": "Synthetic Regtest input and public test points only. Never fund or sign.",
+    "init": {
+        "id": "43982f108ff2f74356b756a31ebd74049dbc967af91d03b2465261f943fb67fc",
+        "pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+        "created_at": 1750000000,
+        "kind": 14,
+        "tags": [
+            [
+                "p",
+                "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
+            ],
+            [
+                "p",
+                "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5"
+            ],
+            [
+                "p",
+                "f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9"
+            ],
+            [
+                "localpleb-order",
+                "regtest-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            ],
+            [
+                "localpleb-escrow-direct-v6",
+                "1"
+            ]
+        ],
+        "content": "{\n    \"Type\": \"escrow.init\",\n    \"Protocol\": \"LEP-01\",\n    \"Network\": \"regtest\",\n    \"Asset\": \"BTC\",\n    \"Unit\": \"sats\",\n    \"Amount\": 100000,\n    \"Initiator\": \"npub10xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqpkge6d\",\n    \"Counterparty\": \"npub1ccz8l9zpa47k6vz9gphftsrumpw80rjt3nhnefat4symjhrsnmjs38mnyd\",\n    \"Mediator\": \"npub1lycg5qvjtrp3qjf5f7zl382j9x6nrjz9sdhenvyxq8c3808qxmus6gq266\",\n    \"Description\": \"Regtest vector\",\n    \"DisputeBlocks\": 144,\n    \"Tree\": \"seller-last-v6\",\n    \"FeePolicy\": \"payout-and-mediated-refund-1pct-p2tr-v2\",\n    \"MediatorFeeSat\": 1000,\n    \"PayoutMiningSat\": 308,\n    \"ClaimMiningSat\": 486,\n    \"TraderPayoutMiningSat\": 412,\n    \"TraderRefundMiningSat\": 326,\n    \"RefundMediatorFeeSat\": 1000,\n    \"TraderRecoveryBlocks\": 1008,\n    \"SessionId\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n    \"ExpiresAt\": 1750086400,\n    \"PublicNonce\": \"0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f8179802c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5\"\n}",
+        "sig": ""
+    },
+    "funding": {
+        "txid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "index": 1,
+        "confirmations": 1008,
+        "testBuyer": false,
+        "height": 101
+    },
+    "keyReference": "d9252056d8f145eb2fa8f2f90628fccdef5ad8bacea043ebd6a0eb61308fd6cb",
+    "internalKey": "374c0849665f9a75d55d3ba126652b73639dd35bc405e331f0e635d7dd2f894c",
+    "merkleRoot": "faf99f75876ada8b16775234340bace5137ec8d55d21a98355a2579f2f9e63e1",
+    "scriptPubKey": "5120adbf6ac160d44bef2c4753e501029370d1a2fc0c612dd179534a2b48e37c540a",
+    "addresses": {
+        "escrow": "bcrt1p4klk4stq63977tz820jszq5nwrg69lqvvykaz72nfg453cmu2s9q2mg5g4",
+        "refund": "bcrt1p70ppr7lup49d9tt0h3fwyt4rkl0f43dcjgwt5fgv4r36pukua8ps6cawgk",
+        "payout": "bcrt1pfz2pr3mmam2auecpn0nfdnz5cp7kfffya2e96jcm2ywsjcu0xcusetnhfy"
+    },
+    "keyPathPayout": {
+        "txid": "cd309190b55d2ec6b509db2aa0b634ddfc199f87104eba06ed020e0e50d713e6",
+        "unsignedTx": "0200000001bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0100000000fdffffff028481010000000000225120489411c77beed5de67019be696cc54c07d64a524eab25d4b1b511d09638f3639e803000000000000225120f87284e7bf28ce41ad1b4ac4a24f7d2c473f7b349fb4205297b65874492fc38600000000",
+        "sighash": "1fb254cf33dbe3c3284f741c77d62389f611dc797e8a6ce8bd63bb1389d5178a",
+        "mining": 308,
+        "net": 98692,
+        "service": {
+            "sats": 1000,
+            "address": "bcrt1plpegfeal9r8yrtgmftz2ynma93rn77e5n76zq55hkev8gjf0cwrq6gadul"
+        }
+    },
+    "initiatorRefund": {
+        "blocks": 144,
+        "script": "029000b27520348e384618f2de35f3924669dab6a9e0cb01a654e20efc5ba576ca33406d0d7fad2026cb051e7f0b4dbf230c4ad3efbc75019df240caff7bfe5231b76a148d51bda8ac",
+        "controlBlock": "c1374c0849665f9a75d55d3ba126652b73639dd35bc405e331f0e635d7dd2f894cc03132ea2d60cab13fb31b71d1edbe301c9c3e67037f38e24390a4b474807c326c45ff3eeac41261f5bbd0a5df6e9b6e0ea56a50b70ee23f60a36efd50f4afcf",
+        "net": 98514,
+        "plan": {
+            "txid": "37cc080c3fd32c6eaa9c9ae75715b92a0715204a471c0da0595b5b05a11ab70c",
+            "unsignedTx": "0200000001bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb01000000009000000002d280010000000000225120f3c211fbfc0d4ad2ad6fbc52e22ea3b7de9ac5b8921cba250ca8e3a0f2dce9c3e803000000000000225120f87284e7bf28ce41ad1b4ac4a24f7d2c473f7b349fb4205297b65874492fc38600000000",
+            "sighash": "c6dca07de6f44f9553f859cab71580bce8e1c2b8f950c71ecc3587d41e006bb1",
+            "service": {
+                "sats": 1000,
+                "address": "bcrt1plpegfeal9r8yrtgmftz2ynma93rn77e5n76zq55hkev8gjf0cwrq6gadul"
+            },
+            "mining": 486
+        }
+    },
+    "counterpartyPayout": {
+        "blocks": 144,
+        "script": "029000b2752027ca77aa5e1384c73dec5634eebcbfad98a47e3905f0d0d36dd9ce41c6a19c07ad2026cb051e7f0b4dbf230c4ad3efbc75019df240caff7bfe5231b76a148d51bda8ac",
+        "controlBlock": "c1374c0849665f9a75d55d3ba126652b73639dd35bc405e331f0e635d7dd2f894cef83606688c07a5005d330df448d7f75d47a95a3341e6fa58e30835f98f04f546c45ff3eeac41261f5bbd0a5df6e9b6e0ea56a50b70ee23f60a36efd50f4afcf",
+        "net": 98514,
+        "plan": {
+            "txid": "f71fef2f65cdd3c72dff894147c5806c29603925593f0dd3370a2aaf4c054c2f",
+            "unsignedTx": "0200000001bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb01000000009000000002d280010000000000225120489411c77beed5de67019be696cc54c07d64a524eab25d4b1b511d09638f3639e803000000000000225120f87284e7bf28ce41ad1b4ac4a24f7d2c473f7b349fb4205297b65874492fc38600000000",
+            "sighash": "f38e2f88ba6460d2ef8adeacbd5432c32c3b73ad9ce9a94bb90957ac25a6e5fa",
+            "service": {
+                "sats": 1000,
+                "address": "bcrt1plpegfeal9r8yrtgmftz2ynma93rn77e5n76zq55hkev8gjf0cwrq6gadul"
+            },
+            "mining": 486
+        }
+    },
+    "traderRecovery": {
+        "blocks": 1008,
+        "script": "02f003b27520348e384618f2de35f3924669dab6a9e0cb01a654e20efc5ba576ca33406d0d7fad2027ca77aa5e1384c73dec5634eebcbfad98a47e3905f0d0d36dd9ce41c6a19c07ac",
+        "controlBlock": "c1374c0849665f9a75d55d3ba126652b73639dd35bc405e331f0e635d7dd2f894cce4bcd3922324337d472dc6efd19772f31e9b7936396984b5693469c032c40ce",
+        "refund": {
+            "txid": "e0592fcb2892318f17ea49af651e42170196287b2a0d47ce890a07fab1793aae",
+            "unsignedTx": "0200000001bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0100000000f0030000015a85010000000000225120f3c211fbfc0d4ad2ad6fbc52e22ea3b7de9ac5b8921cba250ca8e3a0f2dce9c300000000",
+            "sighash": "aab29f417a4b4524f7dc62277047ae0af1fd8cb8b002baa7e8ccab49e2f926ca",
+            "mining": 326,
+            "net": 99674,
+            "service": null
+        },
+        "payout": {
+            "txid": "5dad8eef5b985e480bf2a3272078af88e4e725e2a2eec0c079ca37128f933bb1",
+            "unsignedTx": "0200000001bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0100000000f0030000021c81010000000000225120489411c77beed5de67019be696cc54c07d64a524eab25d4b1b511d09638f3639e803000000000000225120f87284e7bf28ce41ad1b4ac4a24f7d2c473f7b349fb4205297b65874492fc38600000000",
+            "sighash": "8331baac8e3c2cf89af33324df8b90d8aa2eed9b33860a0fe43d25e8bf98a0e5",
+            "mining": 412,
+            "net": 98588,
+            "service": {
+                "sats": 1000,
+                "address": "bcrt1plpegfeal9r8yrtgmftz2ynma93rn77e5n76zq55hkev8gjf0cwrq6gadul"
+            }
+        }
+    }
+}

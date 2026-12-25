@@ -7,7 +7,7 @@ plugins {
 group = "org.localpleb"
 version = file("protocol.version").readText().trim()
 
-// Ship only the platform sources used by the client, never the checkout itself.
+// Ship the client sources and historical cross-platform vectors, never the checkout itself.
 val clientSources = tasks.register<Zip>("clientSources") {
     archiveClassifier.set("kmp-sources")
     destinationDirectory.set(layout.buildDirectory.dir("distributions"))
@@ -15,6 +15,7 @@ val clientSources = tasks.register<Zip>("clientSources") {
     isReproducibleFileOrder = true
     from(layout.projectDirectory) {
         include("LICENSE", "protocol.version")
+        include("src/commonTest/kotlin/com/localpleb/shared/escrow/threeleaf/*.kt")
         for (sourceSet in listOf("commonMain", "nonWebMain", "wasmJsMain")) {
             include("src/$sourceSet/kotlin/**/*.kt")
         }
@@ -52,6 +53,7 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
         }
     }
 }

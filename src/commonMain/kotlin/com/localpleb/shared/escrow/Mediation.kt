@@ -19,7 +19,10 @@ private const val MAX_REASON = 500
 private val signatureHex = Regex("[0-9a-f]{128}")
 
 @Serializable
-data class MediationPlan(val txid: String, val unsignedTx: String, val sighash: String)
+data class MediationPlan(
+    val txid: String, val unsignedTx: String, val sighash: String,
+    val service: MediatorOutput? = null, val mining: Long = MEDIATION_FEE
+)
 
 internal expect fun OrderRequest.buildMediation(coin: RegtestReceipt, refund: Boolean): MediationPlan
 
@@ -50,7 +53,8 @@ data class Resolution(
     val review: String,
     val destination: String,
     val plan: MediationPlan,
-    val signature: String
+    val signature: String,
+    val consentId: String? = null
 ) {
     init {
         require(reason.isNotBlank() && reason.length <= MAX_REASON && reason.none { it.isISOControl() })
@@ -64,6 +68,7 @@ data class Resolution(
     }
 
     fun verify(order: OrderRequest, coin: RegtestReceipt) {
+        if (consentId != null) require(order.supportsAgreedRefund && refund && consentId == review)
         require(destination == order.destination(refund) && plan == order.mediationPlan(coin, refund))
         plan.checkSignature(signature, requireNotNull(order.agentEscrow).mediatorKey)
     }
@@ -72,10 +77,12 @@ data class Resolution(
         body.put("Outcome", if (refund) "refund" else "payout")
         body.put("Reason", reason)
         body.put("Review", review)
+        consentId?.let { body.put("RefundConsent", it) }
         body.put("Destination", destination)
         body.put("InputSat", amount)
-        body.put("FeeSat", MEDIATION_FEE)
-        body.put(if (refund) "RefundSat" else "PayoutSat", amount - MEDIATION_FEE)
+        body.put("FeeSat", plan.mining)
+        plan.service?.putFields(body)
+        body.put(if (refund) "RefundSat" else "PayoutSat", amount - plan.mining - (plan.service?.sats ?: 0L))
         body.put("SettlementTxId", plan.txid)
         body.put("UnsignedTx", plan.unsignedTx)
         body.put("MediatorSignature", signature)
@@ -124,8 +131,13 @@ data class Resolution(
 /** Local human operator only. No chat text or timer calls this entry point. */
 fun OrderRequest.resolveDispute(
     coin: RegtestReceipt, refund: Boolean, reason: String, review: String, operator: PrivateKey
+): Resolution = signResolution(coin, refund, reason, review, operator)
+
+internal fun OrderRequest.signResolution(
+    coin: RegtestReceipt, refund: Boolean, reason: String, review: String, operator: PrivateKey,
+    consentId: String? = null
 ): Resolution {
     val plan = mediationPlan(coin, refund)
-    return Resolution(refund, reason, review, destination(refund), plan, mediationKey(operator).signLeaf(plan))
+    return Resolution(refund, reason, review, destination(refund), plan, mediationKey(operator).signLeaf(plan), consentId)
         .also { it.verify(this, coin) }
 }

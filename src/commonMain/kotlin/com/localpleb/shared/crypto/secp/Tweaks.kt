@@ -9,17 +9,20 @@ internal fun internalScalarOf(bytes: ByteArray): BN {
     return s
 }
 
+internal expect fun addPublicTweak(compressed: ByteArray, tweak: ByteArray): ByteArray
+
 /** Q = P + t·G for taproot key tweaking. Returns (x-only bytes, oddY). */
 internal fun tweakedPoint(internalPubKey: XonlyPublicKey, tweak: BN): Pair<ByteArray, Boolean> {
-    val q = internalPubKey.point().toJ().add(gMul(tweak).toJ()).toP()
-    return q.xOnlyBytes() to !q.hasEvenY()
+    // BIP-340 always lifts the internal key to even Y. Keep the output parity for BIP-327.
+    val q = addPublicTweak(byteArrayOf(2) + internalPubKey.value, bnToBytes32(tweak))
+    require(q.size == SCALAR_BYTES + 1 && q[0].toInt() in 2..3)
+    return q.copyOfRange(1, q.size) to (q[0].toInt() == 3)
 }
 
 /** Tweaked private key: parity-normalized d + tweak mod n. */
 internal fun tweakedPrivateKey(priv: PrivateKey, tweakHash: ByteArray): PrivateKey {
     val d0 = priv.scalar()
-    val p = priv.point()
-    val d = if (p.hasEvenY()) d0 else CURVE_N.subtract(d0)
+    val d = if (priv.publicKey().value[0].toInt() == 2) d0 else CURVE_N.subtract(d0)
     val tweak = internalScalarOf(tweakHash)
     return PrivateKey(bnToBytes32(d.add(tweak).mod(CURVE_N)))
 }

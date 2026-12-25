@@ -12,7 +12,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Clock
 
-internal const val INITIAL_PRODUCT = "localpleb-escrow-init-v3"
 private const val WINDOW_SECONDS = 86400L
 
 val OrderRequest.deadline get() = rumor.createdAt + WINDOW_SECONDS
@@ -21,8 +20,8 @@ fun OrderRequest.expired(now: Long = Clock.System.now().epochSeconds) =
     precommitted && now >= deadline
 
 /** The final rumor ID includes the nonce. Bind keys to the signed terms and random invitation first. */
-internal fun initialKeyReference(body: String, session: String) =
-    taggedHash("LocalPleb/AgentEscrow/v3", session.hexToByteArray() + body.encodeToByteArray()).toHexString()
+internal fun initialKeyReference(body: String, session: String, network: BitcoinNetwork = BitcoinNetwork.REGTEST) =
+    taggedHash(network.scoped("LocalPleb/AgentEscrow/v3"), session.hexToByteArray() + body.encodeToByteArray()).toHexString()
 
 internal fun initialContent(body: String, session: String, createdAt: Long, nonce: String): String {
     validatePublicNonce(nonce)
@@ -37,35 +36,31 @@ internal fun initialContent(body: String, session: String, createdAt: Long, nonc
 internal fun NostrEnvelope.initialPublicNonce() =
     Json.parseToJsonElement(content).jsonObject.getValue("PublicNonce").jsonPrimitive.content
 
-internal fun NostrEnvelope.validateInit(format: String, body: String, session: String, price: Float): String {
-    if (format == EXTERNAL_PRODUCT || format == INITIAL_PRODUCT) require(price >= MIN_ESCROW_SATS)
-    if (format != INITIAL_PRODUCT) {
-        require(content == body)
-        return id
-    }
-    return validateInitial(body, session)
-}
-
 internal expect fun initialNonce(contract: RegtestEscrow, seed: ByteArray): String
 
 internal fun OrderRequest.initialBinding(): String =
-    sha256("LocalPleb/nonce/v3:regtest:$initiator:${rumor.id}".encodeToByteArray()).toHexString()
+    sha256("LocalPleb/nonce/v3:${network.domain}:$initiator:${rumor.id}".encodeToByteArray()).toHexString()
 
 /** The draft is never sent. The caller may publish only after durable encrypted insertion. */
-suspend fun NonceJournal.initiate(draft: OrderRequest): OrderRequest {
+suspend fun NonceJournal.initiate(draft: OrderRequest, asyncV6: Boolean = false): OrderRequest {
     require(draft.externalFunding && !draft.precommitted)
+    draft.network.requireSigning()
     val source = draft.rumor
     val session = draft.invitationId
-    val reference = initialKeyReference(source.content, session)
+    require(asyncV6 || draft.network == BitcoinNetwork.REGTEST)
+    val body = source.content.withTreeTerms(draft.order.sats, asyncV6).onChain(draft.network)
+    val reference = initialKeyReference(body, session, draft.network)
     val seed = SecureRNG.nextBytes(SEED_SIZE)
     try {
-        val nonce = initialNonce(agentContract(reference, draft.members), seed)
-        val content = initialContent(source.content, session, source.createdAt, nonce)
+        val tree = agentContract(reference, draft.members, draft.network, threeLeaf = true, preauthorized = asyncV6)
+        val nonce = if (asyncV6) tree.beforeFunding(0, seed) else initialNonce(tree, seed)
+        val content = initialContent(body, session, source.createdAt, nonce)
         val rumor = EventFactory.createUnsignedEvent(source.pubkey, source.kind, content, {
             val direct = draft.listing == null
             val tags = if (direct) source.tags else source.tags.dropLast(1)
             tags.forEach { (key, value) -> raw(key, value) }
-            if (direct) raw(DIRECT_INIT, DIRECT_VERSION) else raw(INITIAL_PRODUCT, source.tags.last().last())
+            if (direct) raw(if (asyncV6) ASYNC_DIRECT else TREE_DIRECT, DIRECT_VERSION)
+            else raw(if (asyncV6) ASYNC_PRODUCT else TREE_PRODUCT, source.tags.last().last())
         }, source.createdAt)
         val request = OrderRequest.parse(rumor, draft.mediator)
         check(request.keyReference == reference)

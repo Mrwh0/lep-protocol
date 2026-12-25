@@ -5,7 +5,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 
-internal const val DIRECT_INIT = "localpleb-escrow-direct-v3"
 internal const val DIRECT_VERSION = "1"
 const val ORDER_PREFIX = 8
 const val MAX_TERMS_LENGTH = 1000

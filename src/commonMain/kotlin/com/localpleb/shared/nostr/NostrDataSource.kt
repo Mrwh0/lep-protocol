@@ -11,6 +11,8 @@ import com.localpleb.shared.nostr.models.OkMessage
 import com.localpleb.shared.nostr.models.PublicationResult
 import com.localpleb.shared.nostr.models.PublicationStatus
 import com.localpleb.shared.nostr.models.RelayMessage
+import com.localpleb.shared.nostr.nip17.GIFT_WRAP
+import com.localpleb.shared.crypto.SecureSigner
 import io.github.aakira.napier.Napier
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.WebSocketException
@@ -34,6 +36,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
+import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 
 /** One window per collection, shared by all of its relay workers. */
@@ -60,7 +63,10 @@ fun defaultNostrHttpClient(): HttpClient = HttpClient {
  * fixes: Dispatchers.Default (wasmJs), bounded dedup, real NoticeMessage,
  * and relays that answer CLOSED auth-required are not retried forever.
  */
-class NostrDataSource(private val client: HttpClient) {
+class NostrDataSource(
+    private val client: HttpClient,
+    private val inboxSigner: (relay: String, recipient: String) -> SecureSigner? = { _, _ -> null }
+) {
 
     suspend fun fetchPage(relay: String, filter: Filter): List<NostrEnvelope>? {
         val id = "page-${Clock.System.now().epochSeconds}"
@@ -96,7 +102,8 @@ class NostrDataSource(private val client: HttpClient) {
         var stopped = false
         while (currentCoroutineContext().isActive && !stopped) {
             withRelay(relay) {
-                val id = "sub-${Clock.System.now().epochSeconds}-${relay.hashCode()}"
+                var id = "sub-${Clock.System.now().epochSeconds}-${relay.hashCode()}"
+                var attempted = false
                 send(RelayProtocol.request(id, filters))
                 attempt = 0
                 val budget = if (filters.singleOrNull()?.since != null) FrameBudget() else null
@@ -105,6 +112,24 @@ class NostrDataSource(private val client: HttpClient) {
                     // A burst ends this socket, not the subscription. Retry after the delay below.
                     if (budget?.consume(frame) == false) return@withRelay
                     val message = frame.subscriptionMessage(relay, id, authorScoped)
+                    if (message is AuthMessage && !attempted) {
+                        attempted = true
+                        val recipient = filters.singleOrNull()?.takeIf { it.kinds == listOf(GIFT_WRAP) }
+                            ?.p?.singleOrNull()
+                        val signer = recipient?.let { inboxSigner(relay, it) }
+                        if (signer != null && signer.pubKeyHex == recipient) {
+                            if (!authenticate(message, signer)) {
+                                this@subscribe.send(ClosedMessage(relay, id, "auth-required: authentication failed"))
+                                stopped = true
+                                return@withRelay
+                            }
+                            // Old CLOSED / EOSE frames must not complete the authenticated replay.
+                            send("""["CLOSE","$id"]""")
+                            id += "-authenticated"
+                            send(RelayProtocol.request(id, filters))
+                            continue
+                        }
+                    }
                     if (message != null && (message !is EventMessage || seen.admit(message.event.id))) {
                         this@subscribe.send(message)
                     }
@@ -119,6 +144,26 @@ class NostrDataSource(private val client: HttpClient) {
                 attempt++
             }
         }
+    }
+
+    private suspend fun WebSocketSession.authenticate(challenge: AuthMessage, signer: SecureSigner): Boolean {
+        if (challenge.challenge.isBlank() || challenge.challenge.length > 1024) return false
+        val auth = try {
+            EventFactory.createSignedEvent(signer.pubKeyHex, 22242, "", {
+                raw("relay", challenge.relayUrl)
+                raw("challenge", challenge.challenge)
+            }, signer.signer)
+        } catch (_: IllegalStateException) {
+            return false
+        }
+        return withTimeoutOrNull(PAGE_TIMEOUT_MS) {
+            send("""["AUTH",${Json.encodeToString(auth)}]""")
+            for (frame in incoming) {
+                val reply = frame.message(challenge.relayUrl)
+                if (reply is OkMessage && reply.eventId == auth.id) return@withTimeoutOrNull reply.saved
+            }
+            false
+        } == true
     }
 
     fun fetchEventsTillEose(

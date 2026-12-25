@@ -49,7 +49,18 @@ fun createASingleEncryptedSealKind13andGiftWrapKind1059(
     encryptedRumorPayload: String,
     participant: XOnlyHexKey,
 ): String {
-    val (randomPriv, _) = generateRandomKeyPair()
+    val seal = encryptedSeal(senderPriv, encryptedRumorPayload)
+    val (key, _) = generateRandomKeyPair()
+    return try {
+        val event = EventFactory.createSignedEvent(key.xOnlyPublicKey().value.toHex(),
+            giftTemplate(key, seal, participant)) { signHashSchnorr(it, key) }
+        Json.encodeToString(NostrEnvelope.serializer(), event)
+    } finally {
+        key.value.fill(0)
+    }
+}
+
+private fun encryptedSeal(senderPriv: PrivateKey, encryptedRumorPayload: String): String {
     val sealKind13 = EventFactory.createSignedEvent(
         pubkeyHex = senderPriv.xOnlyPublicKey().value.toHex(),
         template = EventTemplate.create(
@@ -60,23 +71,33 @@ fun createASingleEncryptedSealKind13andGiftWrapKind1059(
         ),
         signer = { eventIdToSign -> signHashSchnorr(eventIdToSign, senderPriv) }
     )
-    val sealJson = Json.encodeToString(NostrEnvelope.serializer(), sealKind13)
+    return Json.encodeToString(NostrEnvelope.serializer(), sealKind13)
+}
+
+private fun giftTemplate(randomPriv: PrivateKey, sealJson: String, participant: String): EventTemplate {
     val nip44v2 = Nip44v2()
     val receiverPub = importPublicKeyFromXOnlyHex(participant)
     val nip44Key = nip44v2.computeConversationKey(randomPriv, receiverPub)
     val encryptedSealPayload = nip44v2.encryptPayload(sealJson, nip44Key)
 
-    val kind1059Event = EventFactory.createSignedEvent(
-        pubkeyHex = randomPriv.xOnlyPublicKey().value.toHex(),
-        template = EventTemplate.create(
-            kind = 1059,
-            content = encryptedSealPayload,
-            createdAt = randomTimeUpTo2DaysInThePast(),
-            tagsBuilder = { p(participant) },
-        ),
-        signer = { eventIdToSign -> signHashSchnorr(eventIdToSign, randomPriv) }
-    )
-    return Json.encodeToString(NostrEnvelope.serializer(), kind1059Event)
+    return EventTemplate.create(GIFT_WRAP, encryptedSealPayload, randomTimeUpTo2DaysInThePast()) { p(participant) }
+}
+
+/** Complete sender-key work before suspending for optional outer-envelope proof. */
+class SealedChat internal constructor(private val seal: String, private val recipient: String) {
+    suspend fun wrap(proof: suspend (String, EventTemplate) -> EventTemplate): NostrEnvelope {
+        val (key, _) = generateRandomKeyPair()
+        return try {
+            val author = key.xOnlyPublicKey().value.toHex()
+            val original = giftTemplate(key, seal, recipient)
+            val mined = proof(author, original)
+            require(mined.copy(tags = original.tags) == original && mined.tags.dropLast(1) == original.tags)
+            require(mined.tags.last().firstOrNull() == "nonce")
+            EventFactory.createSignedEvent(author, mined) { signHashSchnorr(it, key) }
+        } finally {
+            key.value.fill(0)
+        }
+    }
 }
 
 fun createNip17Events(
@@ -105,13 +126,20 @@ const val GIFT_WRAP = 1059
 const val CHAT_MESSAGE = 14
 private const val SEAL = 13
 
-fun wrapMessage(key: PrivateKey, rumor: NostrEnvelope, recipient: String): NostrEnvelope {
+private fun encryptRumor(key: PrivateKey, rumor: NostrEnvelope, recipient: String): String {
     require(rumor.pubkey == key.xOnlyPublicKey().value.toHex() && rumor.kind == CHAT_MESSAGE)
     val cipher = Nip44v2()
-    val encrypted = cipher.encryptPayload(
+    return cipher.encryptPayload(
         Json.encodeToString(NostrEnvelope.serializer(), rumor.copy(sig = null)),
         cipher.computeConversationKey(key, importPublicKeyFromXOnlyHex(recipient))
     )
+}
+
+fun sealChat(key: PrivateKey, rumor: NostrEnvelope, recipient: String) =
+    SealedChat(encryptedSeal(key, encryptRumor(key, rumor, recipient)), recipient)
+
+fun wrapMessage(key: PrivateKey, rumor: NostrEnvelope, recipient: String): NostrEnvelope {
+    val encrypted = encryptRumor(key, rumor, recipient)
     return Json.decodeFromString(
         NostrEnvelope.serializer(), createASingleEncryptedSealKind13andGiftWrapKind1059(key, encrypted, recipient)
     )
