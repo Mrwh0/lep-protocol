@@ -17,20 +17,50 @@ private const val REFUND_ACCEPT = "escrow.refund.accept"
 @Serializable
 data class PayoutNotice(
     val txid: String, val confirmations: Int, val reference: String,
-    val refund: Boolean = false, val mediated: Boolean = false
+    val refund: Boolean = false, val mediated: Boolean = false,
+    val traderProof: TraderProof? = null
 )
+
+/** Public witness data, not private recovery messages. The observer reports chain inclusion. */
+@Serializable
+data class TraderProof(val height: Int, val counterpartySignature: String, val initiatorSignature: String) {
+    internal fun verify(order: OrderRequest, coin: RegtestReceipt, notice: PayoutNotice) {
+        require(!notice.mediated && !coin.testBuyer && notice.confirmations > 0)
+        require(height >= coin.height && coin.height > 0)
+        if (order.asyncV6) require(height - coin.height >= V6_RECOVERY_BLOCKS)
+        require(height.toLong() + notice.confirmations == coin.height.toLong() + coin.confirmations)
+        val spend = order.traderSpend(coin, notice.refund)
+        require(spend.txid == notice.txid)
+        val contract = requireNotNull(order.agentEscrow)
+        val digest = spend.sighash.hexToByteArray()
+        fun checkSignature(signature: String, key: String) {
+            require(signature.matches(Regex("[0-9a-f]{128}")))
+            require(verifyHashSignatureSchnorr(digest, signature.hexToByteArray(), key.drop(2).hexToByteArray()))
+        }
+        checkSignature(counterpartySignature, contract.sellerKey)
+        checkSignature(initiatorSignature, contract.buyerKey)
+    }
+}
 
 internal fun OrderUpdate.putPayout(body: JsonObjectBuilder) {
     val result = payout ?: return
     body.put("SettlementTxId", result.txid)
     body.put("SettlementConfirmations", result.confirmations)
-    body.put("Reference", result.reference)
+    if (result.traderProof == null) body.put("Reference", result.reference)
+    else {
+        body.put("Path", "traders-v5")
+        body.put("SettlementBlock", result.reference)
+        body.put("SettlementHeight", result.traderProof.height)
+    }
     if (result.refund) body.put("Outcome", "refund")
     if (result.mediated) body.put("Path", "mediated")
 }
 
-internal fun OrderUpdate.settlementActor(order: OrderRequest) =
-    if (payout?.mediated == true && !payout.refund) order.counterparty else order.initiator
+internal fun OrderUpdate.settlementActor(order: OrderRequest) = when {
+    payout?.traderProof != null -> order.mediator
+    payout?.mediated == true && !payout.refund -> order.counterparty
+    else -> order.initiator
+}
 
 internal fun OrderUpdate.validatePayout(order: OrderRequest) {
     if (phase !in setOf(EscrowPhase.BROADCAST, EscrowPhase.COMPLETED, EscrowPhase.REFUNDED)) {
@@ -42,13 +72,17 @@ internal fun OrderUpdate.validatePayout(order: OrderRequest) {
     val final = if (result.refund) EscrowPhase.REFUNDED else EscrowPhase.COMPLETED
     require(result.confirmations >= 0 && phase == if (result.confirmations > 0) final else EscrowPhase.BROADCAST)
     val coin = requireNotNull(receipt)
+    if (result.traderProof != null) {
+        require(state?.requestedBy == order.mediator)
+        return result.traderProof.verify(order, coin, result)
+    }
     val expected = if (result.mediated) order.mediationPlan(coin, result.refund).txid
     else order.releaseProposal(coin, revision, result.refund).txid
     require(result.txid == expected)
 }
 
 /** For our single-input DEFAULT key path only: marker/flag, one 64-byte witness, no annex. */
-private fun ReleaseProposal.withWitness(signature: String): String {
+internal fun ReleaseProposal.withWitness(signature: String): String {
     require(signature.length == SIGNATURE_HEX)
     return unsignedTx.take(WORD_HEX) + "0001" + unsignedTx.drop(WORD_HEX).dropLast(WORD_HEX) +
         "0140" + signature + unsignedTx.takeLast(WORD_HEX)
@@ -103,6 +137,7 @@ internal expect fun OrderRequest.aggregateRelease(
 
 fun SigningRequest.verifiedContribution(): SigningPacket {
     require(order.precommitted && current.phase in setOf(EscrowPhase.FULFILLED, EscrowPhase.REFUND_READY))
+    require(!current.acceptingRefund || order.allowsCooperativeRefund)
     require(current.state?.error == null)
     require(order.readReply(proposal) == current && current.state?.requestedBy == order.counterparty)
     val coin = requireNotNull(current.receipt)
@@ -112,6 +147,7 @@ fun SigningRequest.verifiedContribution(): SigningPacket {
     require(current.validation == SigningValidation(source.id, signed.sessionId, signed.expiresAt))
     signed.checkTime()
     signed.verifySeller(order, coin, order.initialOffer(plan))
+    if (order.asyncV6) AsyncRound(order, coin).verifiedParts(signed, current)
     return signed
 }
 
@@ -126,8 +162,15 @@ suspend fun NonceJournal.release(
     val fulfilled = SigningRequest(order, current, approval, contribution).verifiedContribution()
     val coin = requireNotNull(current.receipt)
     val plan = order.releaseProposal(coin, fulfilled.revision, fulfilled.refund)
-    val partial = consume(order, coin, order.initialOffer(plan), fulfilled, identity)
-    val signature = order.aggregateRelease(coin, plan, fulfilled, partial)
+    val signature = if (order.asyncV6) {
+        val round = AsyncRound(order, coin)
+        val nonces = round.nonces(fulfilled)
+        val parts = round.verifiedParts(fulfilled, current)
+        round.combine(nonces, listOf(round.signOnce(0, this, identity, nonces)) + parts)
+    } else {
+        val partial = consume(order, coin, order.initialOffer(plan), fulfilled, identity)
+        order.aggregateRelease(coin, plan, fulfilled, partial)
+    }
     val type = if (fulfilled.refund) REFUND_ACCEPT else RELEASE_TYPE
     val release = SignedRelease(type, order.rumor.id, current.revision, fulfilled.sessionId,
         contribution.id, plan.txid, plan.withWitness(signature))

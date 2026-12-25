@@ -75,7 +75,13 @@ several orders: distinguish outputs by transaction ID **and output index**.
 | Confirmed refund without dispute | Positive | Positive |
 | Dispute open or award not yet confirmed on-chain | Pending | Pending |
 | Confirmed mediated payout to Counterparty | Negative | Excluded |
-| Confirmed mediated refund to Initiator | Excluded | Negative |
+| Confirmed disputed refund to Initiator | Excluded | Negative |
+
+For [seller-last refunds](seller-last-refunds.md), both outcomes use the
+same leaf. Only an authenticated counterparty consent matched to the
+decision and confirmed spend qualifies as an agreed refund. Do not infer
+a dispute from the witness or fee. Exclude retired async key-path refunds
+and independent trader recovery.
 
 Require a verified spend of the bound funding output on the active chain.
 Use the settlement policy's confirmation threshold, not a relay `OK` or a

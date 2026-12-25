@@ -29,22 +29,27 @@ internal class RegtestSpend(
     amount: Long,
     fee: Long,
     val path: Fallback? = null,
-    sellerOutput: ByteArray? = null
+    sellerOutput: ByteArray? = null,
+    service: MediatorOutput? = null
 ) {
     init {
+        contract.network.requireSigning()
         require(amount in 1..MAX_SATS && fee in 1 until amount)
         require(outPoint.index in 0 until UInt.MAX_VALUE.toLong())
         require(sellerOutput == null || sellerOutput.size == P2TR_SCRIPT_SIZE)
     }
 
-    val keys = listOf(PublicKey.fromHex(contract.buyerKey), PublicKey.fromHex(contract.sellerKey))
+    val keys = listOfNotNull(contract.buyerKey, contract.sellerKey, contract.mediatorKey.takeIf { contract.preauthorized })
+        .map { PublicKey.fromHex(it) }
     private val internalKey = Musig2.aggregateKeys(keys)
     private val leaves = Fallback.entries.associateWith {
         ScriptTree.Leaf(contract.script(it), Script.TAPROOT_LEAF_TAPSCRIPT)
     }
-    private val tree = ScriptTree.Branch(
+    private val disputes = ScriptTree.Branch(
         leaves.getValue(Fallback.SELLER_MEDIATED), leaves.getValue(Fallback.BUYER_MEDIATED)
     )
+    private val cooperative = contract.cooperativeScript?.let { ScriptTree.Leaf(it, Script.TAPROOT_LEAF_TAPSCRIPT) }
+    val tree = cooperative?.let { ScriptTree.Branch(it, disputes) } ?: disputes
     private val prevout = TxOut(Satoshi(amount), Script.pay2tr(internalKey, tree))
     val inputs = SpentOutputs(listOf(prevout))
     private val sequence = if (path == null) REPLACEABLE_SEQUENCE else contract.disputeBlocks.toLong()
@@ -57,7 +62,10 @@ internal class RegtestSpend(
     val tx = Transaction(
         version = 2,
         txIn = listOf(TxIn(outPoint, sequence)),
-        txOut = listOf(TxOut(Satoshi(amount - fee), destination)),
+        txOut = listOfNotNull(
+            TxOut(Satoshi(amount - fee - (service?.sats ?: 0L)), destination),
+            service?.let { TxOut(Satoshi(it.sats), it.address.p2trScript(contract.network)) }
+        ),
         lockTime = 0
     )
     val digest = if (path == null) {
@@ -68,6 +76,9 @@ internal class RegtestSpend(
 
     init {
         check(prevout.publicKeyScript.toHex() == contract.scriptPubKey)
+        cooperative?.let {
+            check(Script.ControlBlock.build(internalKey, tree, it).toHex() == contract.cooperativeControlBlock)
+        }
         leaves.forEach { (role, leaf) ->
             check(Script.ControlBlock.build(internalKey, tree, leaf).toHex() == contract.controlBlock(role))
         }
@@ -78,7 +89,7 @@ internal class RegtestSpend(
     )
 
     fun session(buyer: IndividualNonce, seller: IndividualNonce): Session {
-        require(path == null && buyer != seller)
+        require(path == null && keys.size == 2 && buyer != seller)
         return requireNotNull(Musig2.taprootSession(tx, 0, inputs, keys, listOf(buyer, seller), tree).right)
     }
 

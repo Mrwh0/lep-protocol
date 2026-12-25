@@ -51,7 +51,9 @@ data class SigningPacket(
     @SerialName("FundingTxId") val fundingTxId: String? = null,
     @SerialName("Vout") val vout: Int? = null,
     @SerialName("InputSat") val inputSat: Long? = null,
-    @SerialName("UnsignedTx") val unsignedTx: String? = null
+    @SerialName("UnsignedTx") val unsignedTx: String? = null,
+    @SerialName("MediatorOutput") val service: MediatorOutput? = null,
+    @SerialName("MediatorNonce") val mediatorNonce: String? = null
 ) {
     val isOffer get() = type == NONCE_MESSAGE || type == FUND_MESSAGE
     val refund get() = type == SIGNED_REFUND
@@ -72,12 +74,16 @@ data class SigningPacket(
     }
 
     fun verifySeller(order: OrderRequest, receipt: RegtestReceipt, buyer: SigningPacket) {
-        require(buyer.isOffer && (type == SIGNED_FULFILLMENT || refund))
+        require(buyer.isOffer && (type == SIGNED_FULFILLMENT || (refund && order.allowsCooperativeRefund)))
         require(destination == order.destination(refund))
         require(buyer.copy(type = type, commands = null, buyerNonce = buyer.publicNonce, publicNonce = publicNonce,
-            partialSignature = partialSignature) == this)
+            partialSignature = partialSignature, mediatorNonce = mediatorNonce) == this)
+        require(order.asyncV6 == (mediatorNonce != null))
         require(publicNonce != buyer.publicNonce && hex32.matches(requireNotNull(partialSignature)))
-        require(verifySellerPartial(order, receipt, this))
+        if (order.asyncV6) {
+            val round = AsyncRound(order, receipt)
+            require(round.verify(1, partialSignature, round.nonces(this)))
+        } else require(verifySellerPartial(order, receipt, this))
     }
 
     companion object {
@@ -103,7 +109,8 @@ internal fun ReleaseProposal.offer(
     fundingTxId = fundingTxId.takeIf { order.externalFunding },
     vout = vout.takeIf { order.externalFunding },
     inputSat = inputSat.takeIf { order.externalFunding },
-    unsignedTx = unsignedTx.takeIf { order.externalFunding }
+    unsignedTx = unsignedTx.takeIf { order.externalFunding },
+    service = service
 )
 
 internal fun validatePublicNonce(nonce: String) {
@@ -114,7 +121,8 @@ internal fun validatePublicNonce(nonce: String) {
 /** Call after NIP-17 author verification; never trust a PSBT, nonce or sender from JSON alone. */
 fun OrderRequest.readPacket(message: NostrEnvelope, proposal: ReleaseProposal): SigningPacket {
     val packet = requireNotNull(SigningPacket.parse(message.content))
-    require(!packet.refund || precommitted)
+    require(asyncV6 == (packet.mediatorNonce != null))
+    require(!packet.refund || allowsCooperativeRefund)
     require(proposal.destination == destination(packet.refund))
     val expected = packet.message(this)
     require(message.pubkey == expected.pubkey && message.kind == expected.kind && message.tags == expected.tags)
@@ -130,7 +138,8 @@ fun OrderRequest.readPacket(message: NostrEnvelope, proposal: ReleaseProposal): 
         require(packet == offer || packet == offer.copy(commands = historical))
     }
     else require(packet == offer.copy(type = packet.type, commands = null, publicNonce = packet.publicNonce,
-        buyerNonce = offer.publicNonce, partialSignature = requireNotNull(packet.partialSignature)))
+        buyerNonce = offer.publicNonce, partialSignature = requireNotNull(packet.partialSignature),
+        mediatorNonce = packet.mediatorNonce))
     return packet
 }
 
@@ -177,6 +186,17 @@ fun OrderRequest.signFulfillment(
     buyer.checkTime()
     val receipt = requireNotNull(current.receipt)
     val child = cooperativeKey(identity)
+    if (asyncV6) {
+        try {
+            val operator = requireNotNull(current.mediatorNonce)
+            val (nonce, part) = AsyncRound(this, receipt).signLast(child, buyer.publicNonce, operator)
+            return buyer.copy(type = SIGNED_FULFILLMENT, commands = null,
+                publicNonce = nonce, buyerNonce = buyer.publicNonce, partialSignature = part,
+                mediatorNonce = operator).also { it.verifySeller(this, receipt, buyer) }
+        } finally {
+            child.value.fill(0)
+        }
+    }
     val seed = SecureRNG.nextBytes(SESSION_BYTES)
     return try {
         val nonce = localNonce(this, receipt, true, seed, refund)

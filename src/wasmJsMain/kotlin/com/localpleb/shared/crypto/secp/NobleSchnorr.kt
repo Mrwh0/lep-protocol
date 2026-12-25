@@ -18,6 +18,16 @@ internal external object NobleSchnorr {
 @JsName("secp256k1")
 @Suppress("UnusedParameter")
 internal external object NobleCurve {
+    val ProjectivePoint: NoblePointFactory
     fun getPublicKey(secret: JsAny, compressed: Boolean): JsAny
     fun getSharedSecret(secret: JsAny, peer: JsAny, compressed: Boolean): JsAny
+}
+
+internal external interface NoblePointFactory : JsAny {
+    fun fromHex(bytes: JsAny): NoblePoint
+}
+
+internal external interface NoblePoint : JsAny {
+    fun add(other: NoblePoint): NoblePoint
+    fun toRawBytes(compressed: Boolean): JsAny
 }

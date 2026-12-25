@@ -64,14 +64,17 @@ data class OrderUpdate(
     val validation: SigningValidation? = null,
     val settlement: ReleaseProposal? = null,
     val payout: PayoutNotice? = null,
-    val resolution: Resolution? = null
+    val resolution: Resolution? = null,
+    val mediatorNonce: String? = null,
+    val mediatorPartial: String? = null,
+    val genesis: String? = null
 ) {
     val phase get() = state?.status ?: fundingPhase(revision, receipt)
     val signingReady get() = validation != null &&
         phase in setOf(EscrowPhase.FUNDED, EscrowPhase.REFUND_REQUESTED)
     val acceptingRefund get() = phase == EscrowPhase.REFUND_READY
 
-    internal fun content(legacy: Boolean = false, structured: Boolean = false): String =
+    internal fun content(legacy: Boolean = false, structured: Boolean = false, oldCommands: Boolean = false): String =
         messageJson.encodeToString(buildJsonObject {
         val request = phase == EscrowPhase.AWAITING_FUNDING
         put("Type", messageType(legacy, structured))
@@ -79,9 +82,12 @@ data class OrderUpdate(
             put("Asset", "BTC")
             put("Unit", "sats")
             put("Amount", quote.amountSat)
-            put("Network", "regtest")
+            put("Network", state?.network ?: BitcoinNetwork.REGTEST.id)
         }
+        genesis?.let { put("Genesis", it) }
         if (request) put("Address", quote.address)
+        mediatorNonce?.let { put("MediatorNonce", it) }
+        mediatorPartial?.let { put("MediatorPartialSignature", it) }
         receipt?.let {
             put("TxId", it.txid)
             if (structured) put("Vout", it.index)
@@ -95,13 +101,20 @@ data class OrderUpdate(
         putValidation(this)
         putPayout(this)
         resolution?.putFields(this, quote.amountSat)
-        put("Commands", commandJson(structured))
+        put("Commands", commandJson(structured, oldCommands))
         put("Status", messageStatus(legacy))
         state?.requestedBy?.let { put("RequestedBy", it) }
         state?.error?.let { put("Error", it) }
     })
 
     internal fun validateSigning(order: OrderRequest) {
+        require(order.asyncV6 == (mediatorNonce != null))
+        mediatorNonce?.let {
+            validatePublicNonce(it)
+            require(it != order.rumor.initialPublicNonce())
+        }
+        require((mediatorPartial != null) == (order.asyncV6 && (phase == EscrowPhase.FULFILLED || acceptingRefund)))
+        mediatorPartial?.let { require(it.matches(Regex("[0-9a-f]{64}"))) }
         validatePayout(order)
         require((phase == EscrowPhase.RESOLVED) == (resolution != null))
         resolution?.verify(order, requireNotNull(receipt))
@@ -134,6 +147,7 @@ data class OrderUpdate(
             body.put("InputSat", it.inputSat)
             body.put(if (phase == EscrowPhase.FUNDED) "PayoutSat" else "RefundSat", it.sellerSat)
             body.put("FeeSat", it.feeSat)
+            it.service?.putFields(body)
             body.put("UnsignedTx", it.unsignedTx)
             body.put("PSBT", it.psbt)
         }
@@ -142,7 +156,7 @@ data class OrderUpdate(
             put("FundingUnspent", true)
             put("PSBT", "verified")
             put("PublicNonce", "verified")
-            put("PartialSignatures", if (fulfilled) 1 else 0)
+            put("PartialSignatures", if (mediatorPartial != null) 2 else if (fulfilled) 1 else 0)
             if (fulfilled) put("CounterpartySignature", "verified")
         }
     }
@@ -155,13 +169,16 @@ data class OrderUpdate(
         else -> "escrow.request"
     }
 
-    private fun commandJson(structured: Boolean) = when {
+    private fun commandJson(structured: Boolean, oldCommands: Boolean) = when {
         resolution != null -> Json.encodeToJsonElement(resolution.commands())
         signingReady && phase == EscrowPhase.REFUND_REQUESTED -> Json.encodeToJsonElement(
             phase.roleCommands().mapValues { (role, actions) ->
                 if (role == COUNTERPARTY) actions + EscrowAction.REFUND.slash else actions
             })
-        signingReady -> Json.encodeToJsonElement(phase.roleCommands(structured))
+        signingReady -> Json.encodeToJsonElement(phase.roleCommands(structured).mapValues { (_, actions) ->
+            if (mediatorNonce == null || oldCommands || state?.availableActions?.contains(EscrowAction.REFUND) == true)
+                actions else actions - EscrowAction.REFUND.slash
+        })
         structured -> Json.encodeToJsonElement(state?.commands(true) ?: emptyMap())
         state?.roleCommands == true -> Json.encodeToJsonElement(state.commands(false))
         else -> Json.encodeToJsonElement(requireNotNull(availableCommands))
@@ -179,7 +196,7 @@ data class OrderUpdate(
         if (order == null || account !in order.members.take(2)) return emptyList()
         // A legacy flat list never grants permissions outside the current role policy.
         return phase.traderActions(counterparty = account == order.counterparty).filter {
-            it.slash in availableCommands.orEmpty()
+            it.slash in availableCommands.orEmpty() && !(order.asyncV6 && it == EscrowAction.REFUND)
         }
     }
 
@@ -190,6 +207,7 @@ data class OrderUpdate(
         EscrowPhase.AWAITING_FUNDING -> requestType()
         EscrowPhase.UNCONFIRMED -> "escrow.funding.detected"
         EscrowPhase.OUTPUT_MISSING -> "escrow.funding.missing"
+        EscrowPhase.SETTLEMENT_HELD -> "escrow.settlement.held"
         EscrowPhase.FUNDED -> "escrow.funded"
         EscrowPhase.FULFILLED -> "escrow.fulfilled"
         EscrowPhase.RELEASE_REQUESTED -> "escrow.release.requested"
@@ -218,23 +236,39 @@ class OrderRequest private constructor(
     val listing: NostrEnvelope?,
     private val terms: OrderTerms,
     val invitationId: String,
-    val keyReference: String
+    val keyReference: String,
+    val network: BitcoinNetwork = BitcoinNetwork.REGTEST
 ) {
     val order = terms.order
+    fun draftFor(chain: BitcoinNetwork): OrderRequest {
+        chain.requireSigning()
+        require(!precommitted && externalFunding && network == BitcoinNetwork.REGTEST)
+        return OrderRequest(rumor, members, listing, terms, invitationId, keyReference, chain)
+    }
     val title = terms.title
     private val format = rumor.tags.last().first()
-    val precommitted = format == INITIAL_PRODUCT || format == DIRECT_INIT
+    val asyncV6 = format == ASYNC_PRODUCT || format == ASYNC_DIRECT
+    val supportsAgreedRefund = asyncV6 && rumor.hasMediatedPolicy()
+    val precommitted = asyncV6 || format == TREE_PRODUCT || format == TREE_DIRECT
+    val allowsCooperativeRefund get() = precommitted && !asyncV6
+    val feeTerms = precommitted && payoutServiceFee(order.sats) > 0
     val externalFunding = listing == null || precommitted || format == EXTERNAL_PRODUCT
     val structured = externalFunding || format == INIT_PRODUCT || format == PREVIEW_PRODUCT
     val usesAgentKeys = externalFunding || format == INIT_PRODUCT || format == AGENT_PRODUCT
     val initiator get() = members.first()
     val counterparty get() = members[1]
     val mediator get() = members.last()
-    val agentEscrow by lazy { if (usesAgentKeys) agentContract(keyReference, members) else null }
+    val agentEscrow by lazy { if (usesAgentKeys) agentContract(keyReference, members, network, precommitted, asyncV6) else null }
     val agentAddresses by lazy { agentEscrow?.addresses(keyReference, members) }
+    val mediatorOutput by lazy {
+        if (feeTerms) MediatorOutput(payoutServiceFee(order.sats), feeAddress()) else null
+    }
+
+    private val genesis get() = network.genesis.takeUnless { network == BitcoinNetwork.REGTEST }
 
     fun reply(update: OrderUpdate): NostrEnvelope {
-        val formatted = update.withMetadata()
+        if (genesis != null) require(update.state?.network == network.id)
+        val formatted = update.copy(genesis = genesis).withMetadata()
         return envelope(formatted, formatted.content(structured = structured))
     }
 
@@ -263,6 +297,7 @@ class OrderRequest private constructor(
     fun readReply(message: NostrEnvelope): OrderUpdate {
         require(message.kind == CHAT_MESSAGE && message.pubkey == members.last())
         val update = Json.decodeFromString<OrderUpdate>(message.tags.last().last())
+        require(update.genesis == genesis && (genesis == null || update.state?.network == network.id))
         val legacy = update.isLegacy()
         // Validate old messages with their original command list, but never offer help as an action.
         val formatted = update.withMetadata(legacyHelp = update.availableCommands?.firstOrNull() == "/help")
@@ -273,7 +308,9 @@ class OrderRequest private constructor(
         }
         require(update.revision > 0 && message.tags == envelope(expected, message.content).tags)
         val valid = when {
-            structured -> update == formatted && message.content == formatted.content(structured = true)
+            structured -> update == formatted && (message.content == formatted.content(structured = true) ||
+                // Keep regtest.20 history readable without granting its former refund action.
+                (asyncV6 && update.signingReady && message.content == formatted.content(structured = true, oldCommands = true)))
             legacy -> message.content == update.phase.title || message.content == update.legacyText()
             message.content.startsWith("{") -> update == formatted && formatted.matchesContent(message.content)
             else -> message.content == legacyReplyText(update)
@@ -305,13 +342,17 @@ class OrderRequest private constructor(
             val session = roles.validateOrderTags(invitation)
             val members = listOf(roles.buyer, roles.seller, roles.mediator)
             val order = TestOrder(rumor.id, terms.sats.toFloat(), "SAT")
-            val reference = if (draft) rumor.id else rumor.validateInitial(terms.content(members), session)
+            val body = terms.content(members)
+            val chain = if (!draft && rumor.tags.last().first() == ASYNC_DIRECT) rumor.escrowNetwork()
+                else BitcoinNetwork.REGTEST
+            val reference = if (draft) rumor.id else rumor.validateInitial(
+                body.withTreeTerms(terms.sats, rumor.tags.last().first() == ASYNC_DIRECT, rumor.hasMediatedPolicy()), session, chain)
             val title = "Escrow ${rumor.id.take(ORDER_PREFIX)}"
-            return OrderRequest(rumor, members, null, OrderTerms(title, order), session, reference)
+            return OrderRequest(rumor, members, null, OrderTerms(title, order), session, reference, chain)
         }
 
         private fun parseDirect(rumor: NostrEnvelope, operator: String): OrderRequest {
-            require(rumor.tags.last() == listOf(DIRECT_INIT, DIRECT_VERSION))
+            require(rumor.tags.last().last() == DIRECT_VERSION)
             val peer = requireNotNull(rumor.tags.getOrNull(1)?.getOrNull(1))
             val roles = RegtestInvitation(null, rumor.pubkey, peer, operator)
             return directRequest(rumor, roles, DirectTerms.read(rumor.content))
@@ -337,12 +378,22 @@ class OrderRequest private constructor(
         }
 
         fun parse(rumor: NostrEnvelope, operator: String): OrderRequest {
+            require(isRequest(rumor))
             val tag = rumor.tags.last()
-            require(isRequest(rumor) && tag.size == 2 && tag.last().encodeToByteArray().size <= MAX_LISTING_BYTES)
-            if (tag.first() == DIRECT_INIT) return parseDirect(rumor, operator)
+            require(tag.size == 2 && tag.last().encodeToByteArray().size <= MAX_LISTING_BYTES)
+            val async = tag.first() == ASYNC_DIRECT || tag.first() == ASYNC_PRODUCT
+            val chain = if (async) rumor.escrowNetwork() else BitcoinNetwork.REGTEST
+            if (async || tag.first() == TREE_DIRECT || tag.first() == TREE_PRODUCT) {
+                require(rumor.sig.isNullOrEmpty())
+                val canonical = EventFactory.createUnsignedEvent(rumor.pubkey, CHAT_MESSAGE, rumor.content, {
+                    rumor.tags.forEach { field -> require(field.size == 2); raw(field.first(), field.last()) }
+                }, rumor.createdAt)
+                require(canonical.id == rumor.id)
+            }
+            if (tag.first() == TREE_DIRECT || tag.first() == ASYNC_DIRECT) return parseDirect(rumor, operator)
             val listing = Json.decodeFromString<NostrEnvelope>(tag.last())
             require(listing.kind == PRODUCT_KIND && listing.verify())
-            val structured = tag.first() in setOf(INIT_PRODUCT, EXTERNAL_PRODUCT, INITIAL_PRODUCT, PREVIEW_PRODUCT)
+            val structured = async || tag.first() in setOf(INIT_PRODUCT, EXTERNAL_PRODUCT, PREVIEW_PRODUCT, TREE_PRODUCT)
             val counterparty = if (structured) rumor.tags[1][1] else listing.pubkey
             val members = listOf(rumor.pubkey, counterparty, operator)
             require(members.distinct().size == PARTICIPANTS)
@@ -350,17 +401,23 @@ class OrderRequest private constructor(
             val product = productJson.decodeFromString<ProductContent>(listing.content)
             require(product.name.isNotBlank() && product.price.isFinite() && product.price >= 0)
             val session = invite.validateOrderTags(rumor.copy(tags = rumor.tags.dropLast(1)))
+            val order = TestOrder(rumor.id, product.price, product.currency)
             val reference = if (structured) {
                 val body = initContent(members, listing, product)
-                rumor.validateInit(tag.first(), body, session, product.price)
+                if (async || tag.first() == TREE_PRODUCT) rumor.validateInitial(
+                    body.withTreeTerms(order.sats, async, rumor.hasMediatedPolicy()), session, chain)
+                else {
+                    if (tag.first() == EXTERNAL_PRODUCT) require(product.price >= MIN_ESCROW_SATS)
+                    require(rumor.content == body)
+                    rumor.id
+                }
             } else rumor.id
-            val order = TestOrder(rumor.id, product.price, product.currency)
-            return OrderRequest(rumor, members, listing, OrderTerms(product.name, order), session, reference)
+            return OrderRequest(rumor, members, listing, OrderTerms(product.name, order), session, reference, chain)
         }
 
         fun isRequest(message: NostrEnvelope) = when (message.tags.lastOrNull()?.firstOrNull()) {
-            PRODUCT, AGENT_PRODUCT, INIT_PRODUCT, EXTERNAL_PRODUCT, INITIAL_PRODUCT,
-            PREVIEW_PRODUCT, DIRECT_INIT -> true
+            PRODUCT, AGENT_PRODUCT, INIT_PRODUCT, EXTERNAL_PRODUCT, PREVIEW_PRODUCT, TREE_PRODUCT, TREE_DIRECT,
+            ASYNC_PRODUCT, ASYNC_DIRECT -> true
             else -> false
         }
         fun isUpdate(message: NostrEnvelope) = message.tags.lastOrNull()?.firstOrNull() == UPDATE

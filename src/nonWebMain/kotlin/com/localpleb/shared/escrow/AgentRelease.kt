@@ -1,6 +1,5 @@
 package com.localpleb.shared.escrow
 
-import com.localpleb.shared.crypto.util.Bech32
 import com.localpleb.shared.crypto.util.SecureRNG
 import fr.acinq.bitcoin.ByteVector32
 import fr.acinq.bitcoin.OutPoint
@@ -21,18 +20,18 @@ internal fun OrderRequest.releaseSpend(
 ): RegtestSpend {
     require(receipt.confirmations > 0 && !order.exampleAmount)
     require(order.sats - RELEASE_FEE >= P2TR_DUST)
-    val (hrp, words, encoding) = Bech32.decode(destination(refund))
-    require(hrp == "bcrt" && encoding == Bech32.Encoding.Bech32m && words.first().toInt() == 1)
-    val script = "5120".hexToByteArray() + Bech32.five2eight(words, 1)
+    val script = destination(refund).p2trScript(network)
     val input = OutPoint(TxId(receipt.txid), receipt.index.toLong())
-    val fee = if (mediated) MEDIATION_FEE else RELEASE_FEE
-    return RegtestSpend(requireNotNull(agentEscrow), input, order.sats, fee,
-        path = refund.leaf().takeIf { mediated }, sellerOutput = script)
+    val fees = settlementFees(refund, mediated)
+    return RegtestSpend(requireNotNull(agentEscrow), input, order.sats, fees.mining,
+        path = refund.leaf().takeIf { mediated }, sellerOutput = script, service = fees.service)
 }
 
 internal actual fun OrderRequest.buildMediation(coin: RegtestReceipt, refund: Boolean): MediationPlan {
     val spend = releaseSpend(coin, refund, mediated = true)
-    return MediationPlan(spend.tx.txid.toString(), Transaction.write(spend.tx).toHexString(), spend.digest.toHex())
+    val fees = settlementFees(refund, mediated = true)
+    return MediationPlan(spend.tx.txid.toString(), Transaction.write(spend.tx).toHexString(), spend.digest.toHex(),
+        fees.service, fees.mining)
 }
 
 internal actual fun OrderRequest.buildRelease(
@@ -40,11 +39,12 @@ internal actual fun OrderRequest.buildRelease(
 ): ReleaseProposal {
     require(revision > 0)
     val spend = releaseSpend(receipt, refund)
+    val fees = settlementFees(refund)
     return ReleaseProposal(
-        rumor.id, revision, receipt.txid, receipt.index, order.sats, RELEASE_FEE, order.sats - RELEASE_FEE,
+        rumor.id, revision, receipt.txid, receipt.index, order.sats, fees.mining, fees.net,
         destination(refund), spend.tx.txid.toString(),
         Transaction.write(spend.tx).toHexString(), spend.digest.toHex(),
-        Base64.encode(Psbt.write(spend.unsignedPsbt()).toByteArray())
+        Base64.encode(Psbt.write(spend.unsignedPsbt()).toByteArray()), fees.service
     )
 }
 

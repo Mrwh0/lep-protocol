@@ -14,7 +14,8 @@ data class FundingCoin(
 ) {
     fun validate(order: OrderRequest, receipt: RegtestReceipt, mediated: Boolean) {
         val contract = requireNotNull(order.agentEscrow)
-        require(network == "regtest" && receipt.txid == txid && receipt.index == index)
+        order.network.requireSigning()
+        require(network == order.network.id && receipt.txid == txid && receipt.index == index)
         require(receipt.height > 0 && confirmations in 1..tip && tip - confirmations + 1 == receipt.height)
         require(confirmations >= receipt.confirmations)
         require(script == contract.scriptPubKey && sats == order.order.sats)

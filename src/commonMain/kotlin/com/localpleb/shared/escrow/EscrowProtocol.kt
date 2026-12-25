@@ -93,6 +93,7 @@ enum class EscrowPhase(val title: String) {
     AWAITING_FUNDING("Awaiting payment"),
     UNCONFIRMED("Payment detected (unconfirmed)"),
     OUTPUT_MISSING("Funding output no longer available"),
+    SETTLEMENT_HELD("Signed settlement paused"),
     FUNDED("Payment confirmed"),
     FULFILLED("Counterparty declared fulfillment"),
     RELEASE_REQUESTED("Release requested"),
@@ -149,7 +150,7 @@ data class EscrowState(
     }
 
     fun validate(order: OrderRequest, update: OrderUpdate) {
-        require(protocol == "LEP-01" && network == "regtest" && requiredConfirmations == 1)
+        require(protocol == "LEP-01" && network == order.network.id && requiredConfirmations == 1)
         val expectedActions = if (roleCommands) status.actions() else status.legacyActions()
         if (signedFulfillment) require(roleCommands && status == EscrowPhase.FUNDED && order.usesAgentKeys)
         val permitted = if (signedFulfillment) expectedActions - EscrowAction.FULFILLED else expectedActions
@@ -171,7 +172,7 @@ data class EscrowState(
     }
 
     private fun validActor(order: OrderRequest, update: OrderUpdate): Boolean = when (status) {
-        EscrowPhase.RESOLVED -> order.precommitted && requestedBy == order.mediator
+        EscrowPhase.RESOLVED, EscrowPhase.SETTLEMENT_HELD -> order.precommitted && requestedBy == order.mediator
         EscrowPhase.BROADCAST, EscrowPhase.COMPLETED, EscrowPhase.REFUNDED ->
             order.precommitted && requestedBy == update.settlementActor(order)
         EscrowPhase.REFUND_READY -> order.precommitted && roleCommands && requestedBy == order.counterparty

@@ -11,7 +11,7 @@ import kotlinx.serialization.json.put
 // One P2TR input with a default-sighash signature, one P2TR output. Regtest only.
 private const val RELEASE_VBYTES = 111L
 const val RELEASE_FEE = RELEASE_VBYTES * 2
-const val P2TR_DUST = 330L
+const val P2TR_DUST = com.localpleb.shared.bitcoin.DEFAULT_P2TR_DUST
 const val MIN_ESCROW_SATS = RELEASE_FEE + P2TR_DUST
 internal val proposalJson = Json { prettyPrint = true }
 
@@ -28,7 +28,8 @@ data class ReleaseProposal(
     val txid: String,
     val unsignedTx: String,
     val sighash: String,
-    val psbt: String
+    val psbt: String,
+    val service: MediatorOutput? = null
 )
 
 internal expect fun OrderRequest.buildRelease(receipt: RegtestReceipt, revision: Long, refund: Boolean): ReleaseProposal
@@ -47,7 +48,7 @@ fun OrderRequest.fundingPlan(current: OrderUpdate, source: NostrEnvelope): Relea
 }
 
 fun OrderRequest.refundPlan(current: OrderUpdate, source: NostrEnvelope): ReleaseProposal {
-    require(precommitted && current.signingReady && readReply(source) == current)
+    require(allowsCooperativeRefund && current.signingReady && readReply(source) == current)
     require(current.state?.error == null && current.state?.roleCommands == true)
     return releaseProposal(requireNotNull(current.receipt), current.revision, refund = true)
 }
@@ -77,6 +78,7 @@ fun OrderRequest.proposalMessage(proposal: ReleaseProposal, funded: Boolean = tr
         put("Vout", proposal.vout)
         put("InputSat", proposal.inputSat)
         put("FeeSat", proposal.feeSat)
+        proposal.service?.putFields(this)
         put(if (structured) "PayoutSat" else "SellerSat", proposal.sellerSat)
         put("Destination", proposal.destination)
         put("TxId", proposal.txid)

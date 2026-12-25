@@ -19,8 +19,8 @@ suspend fun NonceJournal.retire(order: OrderRequest, account: String, now: Long)
     take(order.initialBinding()).fill(0)
 }
 
-private fun SigningPacket.binding(account: String, proposal: ReleaseProposal): String {
-    val context = "LocalPleb/nonce/v1:regtest:$account:${proposal.sighash}:${Json.encodeToString(this)}"
+private fun SigningPacket.binding(account: String, proposal: ReleaseProposal, network: BitcoinNetwork): String {
+    val context = "LocalPleb/nonce/v1:${network.domain}:$account:${proposal.sighash}:${Json.encodeToString(this)}"
     return sha256(context.encodeToByteArray()).toHexString()
 }
 
@@ -42,7 +42,7 @@ suspend fun NonceJournal.prepare(
         } finally {
             nonce.discard()
         }
-        insert(offer.binding(account, plan), seed)
+        insert(offer.binding(account, plan, order.network), seed)
         return offer
     } finally {
         seed.fill(0)
@@ -58,13 +58,14 @@ internal suspend fun NonceJournal.consume(
     identity: PrivateKey
 ): String {
     val account = identity.xOnlyPublicKey().value.toHexString()
+    require(!order.asyncV6)
     require(account == order.members.first())
     val plan = order.releaseProposal(receipt, offer.revision, fulfillment.refund)
     if (order.precommitted) require(offer == order.initialOffer(plan))
     else order.readPacket(offer.message(order), plan)
     offer.checkTime()
     fulfillment.verifySeller(order, receipt, offer)
-    val seed = take(if (order.precommitted) order.initialBinding() else offer.binding(account, plan))
+    val seed = take(if (order.precommitted) order.initialBinding() else offer.binding(account, plan, order.network))
     return try {
         offer.checkTime()
         val nonce = localNonce(order, receipt, false, seed, fulfillment.refund)

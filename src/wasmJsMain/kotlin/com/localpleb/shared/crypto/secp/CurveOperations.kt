@@ -22,6 +22,15 @@ internal actual fun signBip340(digest: ByteArray, secret: ByteArray, aux: ByteAr
 internal actual fun compressedKey(secret: ByteArray): ByteArray =
     secret.withBytes { fromJsBytes(NobleCurve.getPublicKey(it, true), SCALAR_BYTES + 1) }
 
+internal actual fun addPublicTweak(compressed: ByteArray, tweak: ByteArray): ByteArray {
+    val points = NobleCurve.ProjectivePoint
+    val key = points.fromHex(toJsBytes(compressed))
+    // A zero tweak is valid, but zero is not a valid input to getPublicKey.
+    val result = if (tweak.all { it == 0.toByte() }) key
+    else key.add(points.fromHex(NobleCurve.getPublicKey(toJsBytes(tweak), true)))
+    return fromJsBytes(result.toRawBytes(true), SCALAR_BYTES + 1)
+}
+
 internal actual fun sharedX(secret: ByteArray, peer: ByteArray): ByteArray = secret.withBytes {
     val point = NobleCurve.getSharedSecret(it, toJsBytes(peer), true)
     try {
