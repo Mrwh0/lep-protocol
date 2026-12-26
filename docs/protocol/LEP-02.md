@@ -1,5 +1,8 @@
 # LEP-02: cooperative release (regtest prototype)
 
+For seller-last v6 use the [three-signer wire profile](seller-last-settlement.md).
+The historical two-signer exchanges below do not authorize a v6 release.
+
 Payment comes only from an external Bitcoin wallet. The counterparty's partial
 is a real authorization of one exact transaction, not just a status.
 LEP-01 slash text never signs. In local regtest v3, **Sign & release**
