@@ -1,5 +1,8 @@
 # LEP-03: human mediation on local Bitcoin regtest
 
+For seller-last v6 see the [award and claim transcripts](seller-last-settlement.md#reviewed-disputes).
+They include both a refund with a service output and a payout below its threshold.
+
 LEP-01 implements opening a dispute. The operator records the authenticated
 requester, notifies the original participants and blocks further release or
 refund requests while disputed. Participants can still use ordinary encrypted

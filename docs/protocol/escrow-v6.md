@@ -35,3 +35,5 @@ The same Taproot deposit has three **Tapscript** backup paths:
 For an agreed refund, the counterparty consents in chat. Otherwise, the mediator reviews the dispute. Both refunds use the first backup path, not MuSig2.
 
 [For implementers: nonces, retries and recovery](escrow-v6-client.md)
+
+[Wire format and signed transcripts: cooperative payout and both dispute awards](seller-last-settlement.md)
