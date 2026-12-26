@@ -25,11 +25,14 @@ val order = journal.initiate(draft.draftFor(BitcoinNetwork.TESTNET3), asyncV6 = 
    the committed settlement fees. A timeout is not proof of failure. Check
    the original txid and resend only the same bytes if still eligible.
 
-The payout uses MuSig2. Both types of refund require initiator and mediator
-after 144 confirmations. A disputed payout requires counterparty and mediator
-after 144. Without the mediator, both traders must wait 1,008 confirmations.
+The cooperative payout uses MuSig2. Agreed and disputed mediated refunds
+require initiator and mediator after 144 confirmations. A disputed payout
+requires counterparty and mediator after 144. Without the mediator, both
+traders can [agree on a refund or payout](LEP-04.md) after the original
+signing window and 1,008 confirmations.
 Block intervals on Testnet3 vary substantially; wall-clock times are estimates.
 
-Keep operator identities, storage, wallet indexes and backups separate.
+Pin the trusted mediator for each network. The same identity may serve both;
+keep signing journals, wallet indexes, chain observations and backups separate.
 Regtest retains its historical wire bytes. Testnet4 and mainnet escrow stay
 disabled. The app uses one private conversation regardless of chain.
