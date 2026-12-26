@@ -63,6 +63,7 @@ funds. An order can start in a private conversation; no product is required.
 
 ## Implementer references
 
+- [LEP-04: seller-last v6 recovery, wire format and signed vectors](docs/protocol/LEP-04.md)
 - [Complete exchange](docs/protocol/escrow-round.md)
 - [LEP-01: order coordination](docs/protocol/LEP-01.md)
 - [LEP-02: cooperative settlement](docs/protocol/LEP-02.md)

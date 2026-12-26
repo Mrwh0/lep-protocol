@@ -1,6 +1,6 @@
 # LEP v6 client guide: one order, one signing session
 
-**Bitcoin Regtest · Seller-last workflow** | [Simple contract diagram](escrow-v6.md)
+**Bitcoin Regtest and [Testnet3](testnet3.md) · Seller-last workflow** | [Simple contract diagram](escrow-v6.md)
 
 The first two people commit **before** the deposit exists. The last person
 joins **after** it confirms. That difference explains the nonce rules.
@@ -52,7 +52,7 @@ message is a nonce commitment, not a pre-signed transaction.
    three leaves and check the tweaked output against the payment address.
    Pin A and M to the original order. A later update cannot replace either.
 2. **Before signing**, check the unspent `txid:vout`, amount and script
-   against Bitcoin Core. Rebuild the payout, including both destinations,
+   against the selected chain. Rebuild the payout, including both destinations,
    service fee if applicable, mining fee, sequence and locktime. Use the
    locally computed sighash, not a digest supplied by chat.
 3. **At fulfillment**, verify A and M before generating B. Bind B to this
@@ -99,3 +99,8 @@ Keep the file private: it identifies the participants, terms and deposit.
 
 The package is the exporting account's record, not a dispute decision,
 another participant's consent or a replacement for a co-signer.
+
+For exact reconstruction, agreement messages, signature order and
+[signed recovery examples, see LEP-04](LEP-04.md). An unresolved dispute
+does not disable the two-trader leaf. A signed award is a different case:
+check for existing authorizations before either trader signs again.
