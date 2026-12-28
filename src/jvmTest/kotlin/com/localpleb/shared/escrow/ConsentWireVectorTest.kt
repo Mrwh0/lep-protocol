@@ -25,7 +25,7 @@ internal class DisposableJournal : NonceJournal {
 
 internal fun OrderRequest.quote(): RegtestQuote {
     val tree = checkNotNull(agentEscrow)
-    return RegtestQuote(rumor.id, tree.buyerKey, tree.sellerKey, tree.mediatorKey, tree.address,
+    return RegtestQuote(orderId, tree.buyerKey, tree.sellerKey, tree.mediatorKey, tree.address,
         order.sats, tree.disputeBlocks)
 }
 

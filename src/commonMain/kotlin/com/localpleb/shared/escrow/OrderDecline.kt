@@ -13,7 +13,7 @@ enum class DeclineReason(val code: String, internal val historicalReason: String
 
 private fun OrderRequest.declineContent(reason: DeclineReason) = buildJsonObject {
     put("type", "escrow.update")
-    put("order_id", rumor.id)
+    put("order_id", orderId)
     put("status", "declined")
     put("reason", reason.code)
 }.toString()

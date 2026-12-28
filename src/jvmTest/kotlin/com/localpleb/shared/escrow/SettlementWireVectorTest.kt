@@ -94,7 +94,7 @@ class SettlementWireVectorTest {
         packet.checkTime(fulfillment.createdAt)
         packet.checkTime(messages.getValue("signed").createdAt)
         assertFails { packet.checkTime(order.deadline) }
-        assertEquals(SigningValidation(fulfillment.id, order.invitationId, order.deadline), auth.validation)
+        assertEquals(SigningValidation(fulfillment.id, order.sessionId, order.deadline), auth.validation)
         val offer = order.initialOffer(plan)
         packet.verifyFulfillment(order, receipt, offer)
         val round = SellerLastSession(order, receipt)

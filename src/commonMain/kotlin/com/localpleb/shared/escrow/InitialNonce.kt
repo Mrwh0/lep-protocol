@@ -19,14 +19,17 @@ val OrderRequest.deadline get() = rumor.createdAt + WINDOW_SECONDS
 fun OrderRequest.expired(now: Long = Clock.System.now().epochSeconds) =
     precommitted && now >= deadline
 
-/** The final rumor ID includes the nonce. Bind keys to the signed terms and random invitation first. */
+/** The final init event ID includes the nonce. Bind keys to the terms and order ID first. */
 internal fun initialKeyReference(body: String, session: String, network: BitcoinNetwork = BitcoinNetwork.REGTEST) =
     taggedHash(network.scoped("LocalPleb/AgentEscrow/v3"), session.hexToByteArray() + body.encodeToByteArray()).toHexString()
 
-internal fun initialContent(body: String, session: String, createdAt: Long, nonce: String, compact: Boolean = false): String {
+internal fun initialContent(
+    body: String, session: String, createdAt: Long, nonce: String, compact: Boolean = false,
+    customerAssigned: Boolean = compact
+): String {
     validatePubnonce(nonce)
     val fields = Json.parseToJsonElement(body).jsonObject + mapOf(
-        "SessionId" to JsonPrimitive(session),
+        (if (customerAssigned) "OrderId" else "SessionId") to JsonPrimitive(session),
         "ExpiresAt" to JsonPrimitive(createdAt + WINDOW_SECONDS),
         "PublicNonce" to JsonPrimitive(nonce)
     )
@@ -50,7 +53,7 @@ internal suspend fun NonceJournal.initiateOrder(draft: OrderRequest, asyncV6: Bo
     require(draft.externalFunding && !draft.precommitted)
     draft.network.requireSigning()
     val source = draft.rumor
-    val session = draft.invitationId
+    val session = draft.sessionId
     require(asyncV6 || draft.network == BitcoinNetwork.REGTEST)
     val body = source.content.withTreeTerms(draft.order.sats, asyncV6).onChain(draft.network).wireTerms(compact)
     val reference = initialKeyReference(body, session, draft.network)
@@ -62,7 +65,9 @@ internal suspend fun NonceJournal.initiateOrder(draft: OrderRequest, asyncV6: Bo
         val rumor = EventFactory.createUnsignedEvent(source.pubkey, source.kind, content, {
             val direct = draft.listing == null
             val tags = if (direct) source.tags else source.tags.dropLast(1)
-            tags.forEach { (key, value) -> raw(key, value) }
+            tags.forEach { (key, value) ->
+                raw(key, if (compact && key == ORDER_TAG) ORDER_PREFIX_V2 + session else value)
+            }
             val tag = when {
                 compact -> if (direct) COMPACT_DIRECT else COMPACT_PRODUCT
                 asyncV6 -> if (direct) ASYNC_DIRECT else ASYNC_PRODUCT
@@ -80,8 +85,8 @@ internal suspend fun NonceJournal.initiateOrder(draft: OrderRequest, asyncV6: Bo
 }
 
 fun OrderRequest.initialOffer(plan: ReleaseProposal): SigningPacket {
-    require(precommitted && plan.orderId == rumor.id)
-    return plan.offer(invitationId, deadline, rumor.initialPubnonce(), this)
+    require(precommitted && plan.orderId == orderId)
+    return plan.offer(sessionId, deadline, rumor.initialPubnonce(), this)
 }
 
 fun OrderRequest.initialValidation(plan: ReleaseProposal): SigningValidation {

@@ -35,7 +35,7 @@ internal fun NostrEnvelope.escrowNetwork(): BitcoinNetwork {
 
 internal fun NostrEnvelope.validateInitial(body: String, session: String, network: BitcoinNetwork): String {
     val terms = body.onChain(network).wireTerms(compactInit)
-    require(content == initialContent(terms, session, createdAt, initialPubnonce(), compactInit))
+    require(content == initialContent(terms, session, createdAt, initialPubnonce(), compactInit, customerOrderId != null))
     return initialKeyReference(terms, session, network)
 }
 

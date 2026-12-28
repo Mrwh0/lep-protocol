@@ -64,13 +64,13 @@ fun OrderRequest.releaseProposal(receipt: RegtestReceipt, revision: Long, refund
 internal fun OrderRequest.groupMessage(author: String, text: String, at: Long? = null) =
     EventFactory.createUnsignedEvent(author, rumor.kind, text, {
         members.forEach { p(it) }
-        e(rumor.id)
+        orderReference(this@groupMessage)
         raw("localpleb-regtest-chat", "v1")
         listing?.let { subject(it.id) }
     }, at)
 
 fun OrderRequest.proposalMessage(proposal: ReleaseProposal, funded: Boolean = true): NostrEnvelope {
-    require(proposal.orderId == rumor.id)
+    require(proposal.orderId == orderId)
     val body = buildJsonObject {
         put("Type", "escrow.proposal")
         put("Action", "release")
@@ -100,7 +100,7 @@ fun OrderRequest.readRelease(current: OrderUpdate, message: NostrEnvelope): Rele
     require(message.pubkey == expected.pubkey && message.kind == expected.kind)
     require(message.tags == expected.tags && message.content == expected.content)
     require(current.phase in setOf(EscrowPhase.FUNDED, EscrowPhase.FULFILLED, EscrowPhase.RELEASE_REQUESTED))
-    current.quote.validate(rumor.id, order.sats, requireNotNull(agentEscrow))
+    current.quote.validate(orderId, order.sats, requireNotNull(agentEscrow))
     requireNotNull(current.state).validate(this, current)
     return proposal
 }

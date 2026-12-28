@@ -8,15 +8,18 @@ joins **after** it confirms. That difference explains the nonce rules.
 ## Buying again
 
 The listing identifies the offer, not the purchase. Within a NIP-17
-participant group, scope negotiation and review to the invitation ID,
-listing event ID, ordered roles and network. Keep that invitation through
-`escrow.init`; its inner rumor ID becomes the order ID. Redelivery preserves
-both IDs. A new purchase uses a fresh invitation, nonce and deposit address.
+participant group, each mediated **Buy** starts a fresh conversation
+with a [random order ID](compact-orders.md#order-identity). **Inbox**
+resumes a specific purchase. Two active purchases of the same listing
+must coexist. Match the order ID, listing revision, ordered roles and
+network throughout negotiation and review.
 
-Resume open negotiations and unsettled orders, including broadcast and
-recovery. After a [verified refusal](compact-orders.md#admission-refusals),
-confirmed payout or refund, or safely unfunded expiry, a later Buy can
-start another negotiation. Keep the old transcript and evidence separate.
+**Create escrow** keeps that order ID. Confirming the terms creates a
+separate `init_event_id` for the exact `escrow.init` rumor, not a second
+order or conversation. Redelivery preserves both IDs. A new purchase uses
+a fresh order ID, nonce and deposit address. Preserve prior transcripts,
+including [verified refusals](compact-orders.md#admission-refusals),
+unresolved deposits and recovery records.
 Do not infer a refund from a refund request, or a settlement from expiry.
 
 ## Who knows what, and when?

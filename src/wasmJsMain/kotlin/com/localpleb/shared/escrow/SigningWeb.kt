@@ -102,7 +102,7 @@ internal actual fun OrderRequest.buildRelease(
     val fees = addOutputs(tx, refund, mediated = false)
     val unsigned = exportHex(raw(tx))
     val id = sha256(sha256(unsigned.hexToByteArray())).reversedArray().toHexString()
-    return ReleaseProposal(rumor.id, revision, receipt.txid, receipt.index, order.sats, fees.mining,
+    return ReleaseProposal(orderId, revision, receipt.txid, receipt.index, order.sats, fees.mining,
         fees.net, destination, id, unsigned, exportHex(digest(tx, script, amount)),
         Base64.encode(exportHex(psbt(tx)).hexToByteArray()), fees.service)
 }

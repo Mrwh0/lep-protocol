@@ -42,7 +42,7 @@ class RecoveryWireVectorTest {
         assertTrue(order.asyncV6 && order.expired(proposal.createdAt))
         val session = Json.parseToJsonElement(proposal.content).jsonObject.getValue("SessionId").jsonPrimitive.content
         assertTrue(session.matches(Regex("[0-9a-f]{64}")))
-        assertNotEquals(order.invitationId, session)
+        assertNotEquals(order.sessionId, session)
         val expires = proposal.createdAt + 3600
         assertTrue(acceptance.createdAt in proposal.createdAt until expires)
         val fallback = TraderFallback(order, receipt, outcome == "refund", coin, acceptance.id)

@@ -36,7 +36,8 @@ class SellerLastRecovery private constructor(val order: OrderRequest, val receip
             val contract = buildJsonObject {
                 put("network", order.network.id)
                 put("genesis", order.network.genesis)
-                put("orderId", order.rumor.id)
+                put("orderId", order.orderId)
+                if (order.customerAssigned) put("initEventId", order.initEventId)
                 put("amountSat", order.order.sats)
                 put("keyReference", order.keyReference)
                 put("participants", Json.encodeToJsonElement(order.members))
@@ -73,9 +74,10 @@ class SellerLastRecovery private constructor(val order: OrderRequest, val receip
         fun read(text: String, expectedOrder: String, owner: String): SellerLastRecovery {
             require(text.length in 1..MAX_PACKAGE)
             val (saved, signature) = Json.decodeFromString<Package>(text)
-            require(saved.format == FORMAT && saved.owner == owner && saved.init.id == expectedOrder)
+            require(saved.format == FORMAT && saved.owner == owner)
             require(signature.length == 128 && owner.length == 64)
             val order = OrderRequest.parse(saved.init, saved.mediator)
+            require(order.orderId == expectedOrder)
             val rebuilt = record(order, saved.funding, owner)
             require(Json.encodeToString(Package(rebuilt, signature)) == text)
             require(verifyHashSignatureSchnorr(rebuilt.digest(), signature.hexToByteArray(), owner.hexToByteArray()))

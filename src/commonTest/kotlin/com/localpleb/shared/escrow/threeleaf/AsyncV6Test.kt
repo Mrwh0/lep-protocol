@@ -75,7 +75,7 @@ class AsyncV6Test {
         val tree = checkNotNull(order.agentEscrow)
         val nonce = m.prepareMediator(order)
         assertFails { m.prepareMediator(order) }
-        val quote = RegtestQuote(order.rumor.id, tree.buyerKey, tree.sellerKey, tree.mediatorKey,
+        val quote = RegtestQuote(order.orderId, tree.buyerKey, tree.sellerKey, tree.mediatorKey,
             tree.address, order.order.sats, tree.disputeBlocks)
         assertEquals(network, order.network)
         assertTrue(order.compactWire && order.asyncV6)

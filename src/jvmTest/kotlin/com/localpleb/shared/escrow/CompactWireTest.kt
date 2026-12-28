@@ -60,6 +60,10 @@ class CompactWireTest {
         assertEquals(compact.order.sats, fallback.order.sats)
         val old = fallback.rumor
         val fresh = compact.rumor
+        assertEquals(draft.orderId, compact.orderId)
+        assertNotEquals(compact.orderId, compact.initEventId)
+        assertEquals(JsonPrimitive(compact.orderId), Json.parseToJsonElement(fresh.content).jsonObject["order_id"])
+        assertFails { OrderRequest.parse(fresh.changed(fresh.content.replace(compact.orderId, members[1])), members[2]) }
         assertFails { OrderRequest.parse(fresh.changed(tag = ASYNC_DIRECT), members[2]) }
         assertFails { OrderRequest.parse(old.changed(tag = COMPACT_DIRECT), members[2]) }
         assertFails { OrderRequest.parse(fresh.changed(tag = "localpleb-escrow-direct-v8"), members[2]) }
@@ -69,6 +73,15 @@ class CompactWireTest {
             phase(EscrowPhase.AWAITING_FUNDING), mediatorPubnonce = mediator.prepareMediator(order)))
         val v6 = contract(fallback)
         val v7 = contract(compact)
+        val conflicting = journal.initiate(draft, asyncV6 = true)
+        assertEquals(compact.orderId, conflicting.orderId)
+        assertNotEquals(compact.initEventId, conflicting.initEventId)
+        assertFails { conflicting.readReply(v7) }
+        val command = EscrowCommand.create(EscrowAction.STATUS, compact, 1).message(members[0], members[2])
+        assertEquals(compact.initEventId, EscrowCommand.parse(command, members[2]).initEventId)
+        for (id in listOf(compact.orderId, compact.initEventId)) {
+            assertFails { EscrowCommand.parse(command.copy(content = command.content.replace(id, members[1])), members[2]) }
+        }
         v7.assertHeading("escrow.contract", "pending")
         val historical = v7.content.replace("\"status\":\"pending\",", "")
             .replace("\"state\":{", "\"state\":{\"status\":\"AWAITING_FUNDING\",")
@@ -96,7 +109,7 @@ class CompactWireTest {
             val wrap = wrapMessage(keys[2], reply, order.initiator)
             val received = checkNotNull(handleKind1059EventFull(wrap, keys[0]))
             assertEquals(reason, order.readDecline(received))
-            assertEquals("""{"type":"escrow.update","order_id":"${order.rumor.id}","status":"declined","reason":"${reason.code}"}""",
+            assertEquals("""{"type":"escrow.update","order_id":"${order.orderId}","status":"declined","reason":"${reason.code}"}""",
                 received.content)
             assertFails { order.readReply(received) }
             assertNull(other.readDecline(received))

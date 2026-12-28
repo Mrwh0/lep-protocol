@@ -235,15 +235,18 @@ class OrderRequest private constructor(
     val members: List<String>,
     val listing: NostrEnvelope?,
     private val terms: OrderTerms,
-    val invitationId: String,
+    val sessionId: String,
     val keyReference: String,
     val network: BitcoinNetwork = BitcoinNetwork.REGTEST
 ) {
     val order = terms.order
+    val orderId get() = order.reference
+    val initEventId get() = rumor.id
+    val customerAssigned = rumor.customerOrderId != null
     fun draftFor(chain: BitcoinNetwork): OrderRequest {
         chain.requireSigning()
         require(!precommitted && externalFunding && network == BitcoinNetwork.REGTEST)
-        return OrderRequest(rumor, members, listing, terms, invitationId, keyReference, chain)
+        return OrderRequest(rumor, members, listing, terms, sessionId, keyReference, chain)
     }
     val title = terms.title
     private val format = rumor.tags.last().first()
@@ -271,7 +274,7 @@ class OrderRequest private constructor(
         if (genesis != null) require(update.state?.network == network.id)
         val formatted = update.copy(genesis = genesis).withMetadata()
         if (compactWire) {
-            formatted.quote.validate(rumor.id, order.sats, agentEscrow)
+            formatted.quote.validate(orderId, order.sats, agentEscrow)
             formatted.validateSigning(this)
             return envelope(formatted, formatted.compactContent())
         }
@@ -291,11 +294,11 @@ class OrderRequest private constructor(
     }
 
     private fun envelope(update: OrderUpdate, text: String, at: Long? = null): NostrEnvelope {
-        require(update.quote.reference == rumor.id)
+        require(update.quote.reference == orderId)
         return EventFactory.createUnsignedEvent(members.last(), CHAT_MESSAGE, text, {
             members.forEach { p(it) }
             listing?.let { subject(it.id) }
-            e(rumor.id)
+            orderReference(this@OrderRequest)
             if (compactWire) raw(COMPACT_UPDATE, "1") else raw(UPDATE, Json.encodeToString(update))
         }, at)
     }
@@ -354,15 +357,16 @@ class OrderRequest private constructor(
         ): OrderRequest {
             val draft = !isRequest(rumor)
             val invitation = if (draft) rumor else rumor.copy(tags = rumor.tags.dropLast(1))
-            val session = roles.validateOrderTags(invitation)
+            val session = roles.validateOrderTags(invitation, rumor.compactInit)
             val members = listOf(roles.buyer, roles.seller, roles.mediator)
-            val order = TestOrder(rumor.id, terms.sats.toFloat(), "SAT")
+            val id = if (draft) session else rumor.customerOrderId ?: rumor.id
+            val order = TestOrder(id, terms.sats.toFloat(), "SAT")
             val body = terms.content(members)
             val async = !draft && (rumor.tags.last().first() == ASYNC_DIRECT || rumor.compactInit)
             val chain = if (async) rumor.escrowNetwork() else BitcoinNetwork.REGTEST
             val reference = if (draft) rumor.id else rumor.validateInitial(
                 body.withTreeTerms(terms.sats, async, rumor.hasMediatedPolicy()), session, chain)
-            val title = "Escrow ${rumor.id.take(ORDER_PREFIX)}"
+            val title = "Escrow ${order.reference.take(ORDER_PREFIX)}"
             return OrderRequest(rumor, members, null, OrderTerms(title, order), session, reference, chain)
         }
 
@@ -378,12 +382,13 @@ class OrderRequest private constructor(
             operator: String,
             listing: NostrEnvelope,
             agent: Boolean = false,
-            counterparty: String = listing.pubkey
+            counterparty: String = listing.pubkey,
+            orderId: String = newOrderId()
         ): OrderRequest {
             val roles = RegtestInvitation(listing.id, initiator, counterparty, operator)
             val text = initContent(listOf(initiator, counterparty, operator), listing,
                 productJson.decodeFromString(listing.content))
-            val invitation = roles.create(initiator, text)
+            val invitation = roles.create(initiator, text, orderId)
             val rumor = EventFactory.createUnsignedEvent(initiator, CHAT_MESSAGE, invitation.content, {
                 invitation.tags.forEach { (key, value) -> raw(key, value) }
                 val tag = if (agent) EXTERNAL_PRODUCT else PREVIEW_PRODUCT
@@ -415,8 +420,8 @@ class OrderRequest private constructor(
             val invite = RegtestInvitation(listing.id, rumor.pubkey, counterparty, operator)
             val product = productJson.decodeFromString<ProductContent>(listing.content)
             require(product.name.isNotBlank() && product.price.isFinite() && product.price >= 0)
-            val session = invite.validateOrderTags(rumor.copy(tags = rumor.tags.dropLast(1)))
-            val order = TestOrder(rumor.id, product.price, product.currency)
+            val session = invite.validateOrderTags(rumor.copy(tags = rumor.tags.dropLast(1)), rumor.compactInit)
+            val order = TestOrder(rumor.customerOrderId ?: rumor.id, product.price, product.currency)
             val reference = if (structured) {
                 val body = initContent(members, listing, product)
                 if (async || tag.first() == TREE_PRODUCT) rumor.validateInitial(

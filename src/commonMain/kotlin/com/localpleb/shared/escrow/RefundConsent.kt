@@ -28,7 +28,7 @@ private fun OrderRequest.consent(coin: RegtestReceipt, revision: Long, at: Long?
     val tx = buildMediation(coin, refund = true)
     val body = buildJsonObject {
         put("Type", CONSENT)
-        put("OrderId", rumor.id)
+        put("OrderId", orderId)
         put("Revision", revision)
         put("FundingTxId", coin.txid)
         put("Vout", coin.index)
@@ -43,7 +43,7 @@ private fun OrderRequest.consent(coin: RegtestReceipt, revision: Long, at: Long?
     val text = if (compactWire) body.compactFields().toString() else proposalJson.encodeToString(body)
     return EventFactory.createUnsignedEvent(counterparty, rumor.kind, text, {
         members.forEach { p(it) }
-        e(rumor.id)
+        orderReference(this@consent)
         raw("localpleb-regtest-chat", "v1")
         listing?.let { subject(it.id) }
         raw(CONSENT_TAG, if (compactWire) "2" else "1")

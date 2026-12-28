@@ -41,7 +41,7 @@ class TraderFallback(
         val body = buildJsonObject {
             put("Type", "escrow.traders.v5")
             put("Network", order.network.id)
-            put("OrderId", order.rumor.id)
+            put("OrderId", order.orderId)
             acceptanceId?.let { put("Reference", it) }
             put("Outcome", if (refund) "refund" else "payout")
             put("txid", spend.txid)

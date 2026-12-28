@@ -129,11 +129,11 @@ internal fun OrderRequest.decodeCompactUpdate(content: String): OrderUpdate {
     val fields = compactJson.parseToJsonElement(content).jsonObject
     val historical = "status" !in fields
     val wire = compactJson.decodeFromJsonElement<CompactUpdate>(if (historical) fields else fields.withInternalPhase())
-    require(wire.orderId == rumor.id && wire.revision > 0 && wire.state.roleCommands)
+    require(wire.orderId == orderId && wire.revision > 0 && wire.state.roleCommands)
     require(wire.state.network == network.id)
     require(wire.genesis == network.genesis.takeUnless { network == BitcoinNetwork.REGTEST })
     val tree = requireNotNull(agentEscrow)
-    val quote = RegtestQuote(rumor.id, tree.buyerKey, tree.sellerKey, tree.mediatorKey,
+    val quote = RegtestQuote(orderId, tree.buyerKey, tree.sellerKey, tree.mediatorKey,
         tree.address, order.sats, tree.disputeBlocks)
     val plan = wire.settlementTxid?.let {
         require(wire.state.status == EscrowPhase.FUNDED && wire.validation != null)

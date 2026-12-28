@@ -33,17 +33,20 @@ data class EscrowCommand(
     val type: EscrowAction,
     @SerialName("order_id") val orderId: String,
     val revision: Long,
-    @SerialName("request_id") val requestId: String
+    @SerialName("request_id") val requestId: String,
+    @SerialName("init_event_id") val initEventId: String? = null
 ) {
     init {
         require(hexId.matches(orderId) && hexId.matches(requestId))
+        require(initEventId == null || hexId.matches(initEventId))
         require(revision > 0 || (type == EscrowAction.STATUS && revision == 0L))
     }
 
     fun message(author: String, operator: String) =
         EventFactory.createUnsignedEvent(author, CHAT_MESSAGE, Json.encodeToString(this), {
             p(operator)
-            e(orderId)
+            e(initEventId ?: orderId)
+            if (initEventId != null) raw(ORDER_TAG, ORDER_PREFIX_V2 + orderId)
             raw(COMMAND, VERSION)
         })
 
@@ -62,7 +65,8 @@ data class EscrowCommand(
         require(peer != author && peer != operator && author != operator)
         return EventFactory.createUnsignedEvent(author, CHAT_MESSAGE, text, {
             p(operator)
-            e(orderId)
+            e(initEventId ?: orderId)
+            if (initEventId != null) raw(ORDER_TAG, ORDER_PREFIX_V2 + orderId)
             raw(PEER, peer)
             if (text != payload) raw(COMMAND_DATA, payload)
             raw(COMMAND, VERSION)
@@ -70,6 +74,9 @@ data class EscrowCommand(
     }
 
     companion object {
+        fun create(type: EscrowAction, order: OrderRequest, revision: Long) =
+            create(type, order.orderId, revision).copy(initEventId = order.initEventId.takeIf { order.customerAssigned })
+
         fun create(type: EscrowAction, orderId: String, revision: Long) =
             EscrowCommand(type, orderId, revision, SecureRNG.nextBytes(REQUEST_BYTES).toHexString())
 

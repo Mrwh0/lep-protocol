@@ -1,5 +1,11 @@
 # LEP protocol
 
+**Regtest.30:** [One random order ID per purchase](docs/protocol/compact-orders.md#order-identity).
+The order ID is known during negotiation. The `escrow.init` event ID
+authenticates the later request and never replaces the order ID. Upgrade
+all participants before starting new orders. Historical requests retain
+their original identifiers and signing commitments.
+
 **Regtest.29:** [Admission refusals](docs/protocol/compact-orders.md#admission-refusals)
 bind `escrow.update` / `declined` to one initiation. No contract or
 payment instruction is issued. A repeat purchase uses a fresh invitation.
@@ -94,7 +100,7 @@ sha256sum --check --strict release.sha256
 The standalone mediator consumes the pinned local JVM artifact:
 
 ```kotlin
-implementation("org.localpleb:lep-protocol-jvm:0.1.0-regtest.29")
+implementation("org.localpleb:lep-protocol-jvm:0.1.0-regtest.30")
 ```
 
 The LocalPleb client builds these sources as its `:lep` Gradle module using

@@ -108,9 +108,9 @@ data class SignedRelease(
     )
 
     fun verify(order: OrderRequest, rumor: NostrEnvelope, plan: ReleaseProposal, proof: SigningValidation) {
-        require(order.precommitted && type in setOf(RELEASE_TYPE, REFUND_ACCEPT) && orderId == order.rumor.id)
+        require(order.precommitted && type in setOf(RELEASE_TYPE, REFUND_ACCEPT) && orderId == order.orderId)
         require(plan.destination == order.destination(refund))
-        require(sessionId == order.invitationId && sessionId == proof.sessionId && reference == proof.reference)
+        require(sessionId == order.sessionId && sessionId == proof.sessionId && reference == proof.reference)
         require(txid == plan.txid && revision == plan.revision + 1)
         val expected = message(order)
         require(rumor.kind == expected.kind && rumor.pubkey == expected.pubkey && rumor.tags == expected.tags)
@@ -177,7 +177,7 @@ suspend fun NonceJournal.release(
         order.aggregateRelease(coin, plan, fulfilled, partial)
     }
     val type = if (fulfilled.refund) REFUND_ACCEPT else RELEASE_TYPE
-    val release = SignedRelease(type, order.rumor.id, current.revision, fulfilled.sessionId,
+    val release = SignedRelease(type, order.orderId, current.revision, fulfilled.sessionId,
         contribution.id, plan.txid, plan.withWitness(signature))
     release.verify(order, release.message(order), plan, requireNotNull(current.validation))
     return release
