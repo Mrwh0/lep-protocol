@@ -9,7 +9,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
@@ -49,7 +48,7 @@ class SellerLastRecovery private constructor(val order: OrderRequest, val receip
                 put("refund", addresses.refund)
                 put("payout", addresses.payout)
                 put("service", Json.encodeToJsonElement(order.mediatorOutput))
-                put("feePolicy", Json.parseToJsonElement(order.rumor.content).jsonObject.getValue("FeePolicy"))
+                put("feePolicy", requireNotNull(order.rumor.initField("FeePolicy")))
                 for (path in Fallback.entries) putJsonObject(path.name) {
                     put("delay", tree.disputeBlocks)
                     put("script", tree.script(path))

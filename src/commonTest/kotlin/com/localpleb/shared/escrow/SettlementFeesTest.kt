@@ -24,9 +24,9 @@ class SettlementFeesTest {
         val order = journal.initiate(draft(33000))
         val init = order.rumor
         assertEquals(330L, order.mediatorOutput?.sats)
-        assertEquals(32362L, order.releaseProposal(coin, 1).sellerSat)
+        assertEquals(32362L, order.releaseProposal(coin, 1).payoutSat)
         assertEquals(32184L, order.settlementFees(false, true).net)
-        assertEquals(32778L, order.releaseProposal(coin, 1, true).sellerSat)
+        assertEquals(32778L, order.releaseProposal(coin, 1, true).payoutSat)
         assertEquals(32600L, order.settlementFees(true, true).net)
         val changed = EventFactory.createUnsignedEvent(buyer, init.kind, init.content.replace(": 330,", ": 331,"), {
             init.tags.forEach { (key, value) -> raw(key, value) }
@@ -37,7 +37,7 @@ class SettlementFeesTest {
         order.recoverFeeKey(identities.last()).value.fill(0)
         val old = draft(33000)
         val source = old.rumor
-        val body = initialContent(source.content, old.invitationId, source.createdAt, init.initialPublicNonce())
+        val body = initialContent(source.content, old.invitationId, source.createdAt, init.initialPubnonce())
         for (version in listOf(3, 4)) {
             val oldOrder = EventFactory.createUnsignedEvent(buyer, source.kind, body, {
                 source.tags.forEach { (key, value) -> raw(key, value) }

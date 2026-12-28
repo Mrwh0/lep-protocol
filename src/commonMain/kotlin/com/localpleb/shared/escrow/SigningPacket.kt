@@ -41,25 +41,26 @@ data class SigningPacket(
     @SerialName("ExpiresAt") val expiresAt: Long,
     @SerialName("TxId") val txid: String,
     @SerialName("Destination") val destination: String,
-    @SerialName("SellerSat") val sellerSat: Long,
+    @SerialName("SellerSat") val payoutSat: Long,
     @SerialName("FeeSat") val feeSat: Long,
     @SerialName("PSBT") val psbt: String,
-    @SerialName("PublicNonce") val publicNonce: String,
-    @SerialName("BuyerNonce") val buyerNonce: String? = null,
-    @SerialName("PartialSignature") val partialSignature: String? = null,
+    @SerialName("PublicNonce") val pubnonce: String,
+    @SerialName("BuyerNonce") val initiatorPubnonce: String? = null,
+    @SerialName("PartialSignature") val partialSig: String? = null,
     @SerialName("Commands") val commands: Map<String, List<String>>? = null,
-    @SerialName("FundingTxId") val fundingTxId: String? = null,
+    @SerialName("FundingTxId") val fundingTxid: String? = null,
     @SerialName("Vout") val vout: Int? = null,
     @SerialName("InputSat") val inputSat: Long? = null,
     @SerialName("UnsignedTx") val unsignedTx: String? = null,
     @SerialName("MediatorOutput") val service: MediatorOutput? = null,
-    @SerialName("MediatorNonce") val mediatorNonce: String? = null
+    @SerialName("MediatorNonce") val mediatorPubnonce: String? = null
 ) {
     val isOffer get() = type == NONCE_MESSAGE || type == FUND_MESSAGE
     val refund get() = type == SIGNED_REFUND
 
     fun message(order: OrderRequest): NostrEnvelope {
         val author = if (isOffer) order.initiator else order.counterparty
+        if (order.compactWire) return order.groupMessage(author, compactJson.encodeToString(this))
         val body = Json.encodeToJsonElement(this).jsonObject
         val wire = when {
             refund -> body.renamed(refundFields)
@@ -73,24 +74,28 @@ data class SigningPacket(
         require(expiresAt > now && expiresAt <= now + SESSION_SECONDS)
     }
 
-    fun verifySeller(order: OrderRequest, receipt: RegtestReceipt, buyer: SigningPacket) {
-        require(buyer.isOffer && (type == SIGNED_FULFILLMENT || (refund && order.allowsCooperativeRefund)))
+    fun verifyFulfillment(order: OrderRequest, receipt: RegtestReceipt, offer: SigningPacket) {
+        require(offer.isOffer && (type == SIGNED_FULFILLMENT || (refund && order.allowsCooperativeRefund)))
         require(destination == order.destination(refund))
-        require(buyer.copy(type = type, commands = null, buyerNonce = buyer.publicNonce, publicNonce = publicNonce,
-            partialSignature = partialSignature, mediatorNonce = mediatorNonce) == this)
-        require(order.asyncV6 == (mediatorNonce != null))
-        require(publicNonce != buyer.publicNonce && hex32.matches(requireNotNull(partialSignature)))
+        require(offer.copy(type = type, commands = null, initiatorPubnonce = offer.pubnonce, pubnonce = pubnonce,
+            partialSig = partialSig, mediatorPubnonce = mediatorPubnonce) == this)
+        require(order.asyncV6 == (mediatorPubnonce != null))
+        require(pubnonce != offer.pubnonce && hex32.matches(requireNotNull(partialSig)))
         if (order.asyncV6) {
-            val round = AsyncRound(order, receipt)
-            require(round.verify(1, partialSignature, round.nonces(this)))
+            val round = SellerLastSession(order, receipt)
+            require(round.verifyPartialSig(1, partialSig, round.pubnonces(this)))
         } else require(verifySellerPartial(order, receipt, this))
     }
 
     companion object {
         fun parse(text: String): SigningPacket? = runCatching {
             val body = Json.parseToJsonElement(text).jsonObject
+            // Route even disallowed signing actions to readPacket for explicit policy rejection.
+            val actions = setOf(NONCE_MESSAGE, FUND_MESSAGE, SIGNED_FULFILLMENT, SIGNED_REFUND)
+            if (body["type"]?.jsonPrimitive?.content in actions)
+                return compactJson.decodeFromJsonElement<SigningPacket>(body)
             val type = body["Type"]?.jsonPrimitive?.content
-            if (type in setOf(NONCE_MESSAGE, FUND_MESSAGE, SIGNED_FULFILLMENT, SIGNED_REFUND))
+            if (type in actions)
                 Json.decodeFromJsonElement<SigningPacket>(body.renamed(
                     if (type == SIGNED_REFUND) refundLegacyFields else legacyFields))
             else null
@@ -101,19 +106,19 @@ data class SigningPacket(
 internal fun ReleaseProposal.offer(
     id: String,
     expiresAt: Long,
-    publicNonce: String,
+    pubnonce: String,
     order: OrderRequest
 ) = SigningPacket(
     if (order.externalFunding) FUND_MESSAGE else NONCE_MESSAGE,
-    orderId, revision, id, expiresAt, txid, destination, sellerSat, feeSat, psbt, publicNonce,
-    fundingTxId = fundingTxId.takeIf { order.externalFunding },
+    orderId, revision, id, expiresAt, txid, destination, payoutSat, feeSat, psbt, pubnonce,
+    fundingTxid = fundingTxid.takeIf { order.externalFunding },
     vout = vout.takeIf { order.externalFunding },
     inputSat = inputSat.takeIf { order.externalFunding },
     unsignedTx = unsignedTx.takeIf { order.externalFunding },
     service = service
 )
 
-internal fun validatePublicNonce(nonce: String) {
+internal fun validatePubnonce(nonce: String) {
     require(noncePattern.matches(nonce))
     nonce.chunked(POINT_HEX).forEach { PublicKey(it.hexToByteArray()).point() }
 }
@@ -121,15 +126,15 @@ internal fun validatePublicNonce(nonce: String) {
 /** Call after NIP-17 author verification; never trust a PSBT, nonce or sender from JSON alone. */
 fun OrderRequest.readPacket(message: NostrEnvelope, proposal: ReleaseProposal): SigningPacket {
     val packet = requireNotNull(SigningPacket.parse(message.content))
-    require(asyncV6 == (packet.mediatorNonce != null))
+    require(asyncV6 == (packet.mediatorPubnonce != null))
     require(!packet.refund || allowsCooperativeRefund)
     require(proposal.destination == destination(packet.refund))
     val expected = packet.message(this)
     require(message.pubkey == expected.pubkey && message.kind == expected.kind && message.tags == expected.tags)
     require(message.content == expected.content && hex32.matches(packet.sessionId))
-    validatePublicNonce(packet.publicNonce)
+    validatePubnonce(packet.pubnonce)
     if (precommitted) require(!packet.isOffer)
-    val nonce = packet.buyerNonce ?: packet.publicNonce
+    val nonce = packet.initiatorPubnonce ?: packet.pubnonce
     val offer = if (precommitted) initialOffer(proposal)
     else proposal.offer(packet.sessionId, packet.expiresAt, nonce, this)
     if (packet.isOffer) {
@@ -137,14 +142,14 @@ fun OrderRequest.readPacket(message: NostrEnvelope, proposal: ReleaseProposal): 
         val historical = mapOf((if (structured) COUNTERPARTY else "Seller") to listOf("/fulfilled"))
         require(packet == offer || packet == offer.copy(commands = historical))
     }
-    else require(packet == offer.copy(type = packet.type, commands = null, publicNonce = packet.publicNonce,
-        buyerNonce = offer.publicNonce, partialSignature = requireNotNull(packet.partialSignature),
-        mediatorNonce = packet.mediatorNonce))
+    else require(packet == offer.copy(type = packet.type, commands = null, pubnonce = packet.pubnonce,
+        initiatorPubnonce = offer.pubnonce, partialSig = requireNotNull(packet.partialSig),
+        mediatorPubnonce = packet.mediatorPubnonce))
     return packet
 }
 
 internal interface LocalNonce {
-    val publicNonce: String
+    val pubnonce: String
     fun sign(key: PrivateKey, buyer: String, seller: String): String
     fun discard()
 }
@@ -162,37 +167,37 @@ internal expect fun verifySellerPartial(
     packet: SigningPacket
 ): Boolean
 
-internal fun ReleaseProposal.newOffer(publicNonce: String, order: OrderRequest): SigningPacket {
+internal fun ReleaseProposal.newOffer(pubnonce: String, order: OrderRequest): SigningPacket {
     val id = SecureRNG.nextBytes(SESSION_BYTES).toHexString()
-    return offer(id, Clock.System.now().epochSeconds + SESSION_SECONDS, publicNonce, order)
+    return offer(id, Clock.System.now().epochSeconds + SESSION_SECONDS, pubnonce, order)
 }
 
 fun OrderRequest.signFulfillment(
     current: OrderUpdate,
     proposal: NostrEnvelope,
-    buyerMessage: NostrEnvelope,
+    initiatorMessage: NostrEnvelope,
     identity: PrivateKey,
     refund: Boolean = false
 ): SigningPacket {
     require(current.state?.error == null)
     require(identity.xOnlyPublicKey().value.toHexString() == members[1])
     val plan = if (refund) refundPlan(current, proposal) else fundingPlan(current, proposal)
-    val buyer = if (precommitted) {
-        require(buyerMessage == rumor)
+    val offer = if (precommitted) {
+        require(initiatorMessage == rumor)
         initialOffer(plan)
-    } else readPacket(buyerMessage, plan)
-    require(buyer.isOffer)
-    require(current.validation == SigningValidation(buyerMessage.id, buyer.sessionId, buyer.expiresAt))
-    buyer.checkTime()
+    } else readPacket(initiatorMessage, plan)
+    require(offer.isOffer)
+    require(current.validation == SigningValidation(initiatorMessage.id, offer.sessionId, offer.expiresAt))
+    offer.checkTime()
     val receipt = requireNotNull(current.receipt)
     val child = cooperativeKey(identity)
     if (asyncV6) {
         try {
-            val operator = requireNotNull(current.mediatorNonce)
-            val (nonce, part) = AsyncRound(this, receipt).signLast(child, buyer.publicNonce, operator)
-            return buyer.copy(type = SIGNED_FULFILLMENT, commands = null,
-                publicNonce = nonce, buyerNonce = buyer.publicNonce, partialSignature = part,
-                mediatorNonce = operator).also { it.verifySeller(this, receipt, buyer) }
+            val mediatorPubnonce = requireNotNull(current.mediatorPubnonce)
+            val (pubnonce, partialSig) = SellerLastSession(this, receipt).signLast(child, offer.pubnonce, mediatorPubnonce)
+            return offer.copy(type = SIGNED_FULFILLMENT, commands = null,
+                pubnonce = pubnonce, initiatorPubnonce = offer.pubnonce, partialSig = partialSig,
+                mediatorPubnonce = mediatorPubnonce).also { it.verifyFulfillment(this, receipt, offer) }
         } finally {
             child.value.fill(0)
         }
@@ -201,11 +206,11 @@ fun OrderRequest.signFulfillment(
     return try {
         val nonce = localNonce(this, receipt, true, seed, refund)
         try {
-            val partial = nonce.sign(child, buyer.publicNonce, nonce.publicNonce)
-            buyer.copy(type = if (refund) SIGNED_REFUND else SIGNED_FULFILLMENT,
-                commands = null, publicNonce = nonce.publicNonce,
-                buyerNonce = buyer.publicNonce, partialSignature = partial
-            ).also { it.verifySeller(this, receipt, buyer) }
+            val partial = nonce.sign(child, offer.pubnonce, nonce.pubnonce)
+            offer.copy(type = if (refund) SIGNED_REFUND else SIGNED_FULFILLMENT,
+                commands = null, pubnonce = nonce.pubnonce,
+                initiatorPubnonce = offer.pubnonce, partialSig = partial
+            ).also { it.verifyFulfillment(this, receipt, offer) }
         } finally {
             nonce.discard()
         }

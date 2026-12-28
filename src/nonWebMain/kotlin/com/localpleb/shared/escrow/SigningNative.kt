@@ -16,8 +16,8 @@ internal actual fun OrderRequest.aggregateRelease(
     partial: String
 ): String {
     val spend = releaseSpend(coin, fulfillment.refund)
-    val nonces = listOf(requireNotNull(fulfillment.buyerNonce), fulfillment.publicNonce).map { IndividualNonce(it) }
-    val signatures = listOf(ByteVector32(partial), ByteVector32(requireNotNull(fulfillment.partialSignature)))
+    val nonces = listOf(requireNotNull(fulfillment.initiatorPubnonce), fulfillment.pubnonce).map { IndividualNonce(it) }
+    val signatures = listOf(ByteVector32(partial), ByteVector32(requireNotNull(fulfillment.partialSig)))
     val tx = spend.settle(nonces, signatures)
     require(tx.txid.toString() == plan.txid)
     return tx.txIn.single().witness.stack.single().toHex()
@@ -42,13 +42,13 @@ internal actual fun localNonce(
     val pair = Musig2.generateNonce(ByteVector32(seed), Either.Right(publicKey), spend.keys, message, null)
     return object : LocalNonce {
         private val burned = Mutex()
-        override val publicNonce = pair.second.toByteArray().toHexString()
+        override val pubnonce = pair.second.toByteArray().toHexString()
         override fun discard() { burned.tryLock() }
         override fun sign(key: PrivateKey, buyer: String, seller: String): String {
             check(burned.tryLock())
             val signer = BitcoinKey(key.value)
             require(signer.publicKey() == publicKey)
-            require(publicNonce == if (publicKey == spend.keys.first()) buyer else seller)
+            require(pubnonce == if (publicKey == spend.keys.first()) buyer else seller)
             val session = spend.session(IndividualNonce(buyer), IndividualNonce(seller))
             return checkNotNull(session.sign(pair.first, signer).right).toHex()
         }
@@ -57,7 +57,7 @@ internal actual fun localNonce(
 
 internal actual fun verifySellerPartial(order: OrderRequest, receipt: RegtestReceipt, packet: SigningPacket): Boolean {
     val spend = order.releaseSpend(receipt, packet.refund)
-    val seller = IndividualNonce(packet.publicNonce)
-    val session = spend.session(IndividualNonce(requireNotNull(packet.buyerNonce)), seller)
-    return session.verify(ByteVector32(requireNotNull(packet.partialSignature)), seller, spend.keys.last())
+    val seller = IndividualNonce(packet.pubnonce)
+    val session = spend.session(IndividualNonce(requireNotNull(packet.initiatorPubnonce)), seller)
+    return session.verify(ByteVector32(requireNotNull(packet.partialSig)), seller, spend.keys.last())
 }

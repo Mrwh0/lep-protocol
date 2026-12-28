@@ -21,7 +21,7 @@ private const val DELAYED_TRADER_MINING = 163L * 2
 private const val MEDIATED_POLICY = "payout-and-mediated-refund-1pct-p2tr-v2"
 
 internal fun NostrEnvelope.hasMediatedPolicy() =
-    Json.parseToJsonElement(content).jsonObject["FeePolicy"] == JsonPrimitive(MEDIATED_POLICY)
+    initField("FeePolicy") == JsonPrimitive(MEDIATED_POLICY)
 
 fun payoutServiceFee(gross: Long): Long = (gross / 100).takeIf { it >= P2TR_DUST } ?: 0L
 

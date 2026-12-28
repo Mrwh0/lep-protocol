@@ -23,44 +23,52 @@ fun OrderRequest.expired(now: Long = Clock.System.now().epochSeconds) =
 internal fun initialKeyReference(body: String, session: String, network: BitcoinNetwork = BitcoinNetwork.REGTEST) =
     taggedHash(network.scoped("LocalPleb/AgentEscrow/v3"), session.hexToByteArray() + body.encodeToByteArray()).toHexString()
 
-internal fun initialContent(body: String, session: String, createdAt: Long, nonce: String): String {
-    validatePublicNonce(nonce)
+internal fun initialContent(body: String, session: String, createdAt: Long, nonce: String, compact: Boolean = false): String {
+    validatePubnonce(nonce)
     val fields = Json.parseToJsonElement(body).jsonObject + mapOf(
         "SessionId" to JsonPrimitive(session),
         "ExpiresAt" to JsonPrimitive(createdAt + WINDOW_SECONDS),
         "PublicNonce" to JsonPrimitive(nonce)
     )
-    return proposalJson.encodeToString(JsonObject(fields))
+    return if (compact) JsonObject(fields).compactFields().toString() else proposalJson.encodeToString(JsonObject(fields))
 }
 
-internal fun NostrEnvelope.initialPublicNonce() =
-    Json.parseToJsonElement(content).jsonObject.getValue("PublicNonce").jsonPrimitive.content
+internal fun NostrEnvelope.initialPubnonce() =
+    requireNotNull(initField("PublicNonce")).jsonPrimitive.content
 
 internal expect fun initialNonce(contract: RegtestEscrow, seed: ByteArray): String
 
 internal fun OrderRequest.initialBinding(): String =
     sha256("LocalPleb/nonce/v3:${network.domain}:$initiator:${rumor.id}".encodeToByteArray()).toHexString()
 
-/** The draft is never sent. The caller may publish only after durable encrypted insertion. */
-suspend fun NonceJournal.initiate(draft: OrderRequest, asyncV6: Boolean = false): OrderRequest {
+/** All new seller-last orders use the same encoding. Never select it from relay hints. */
+suspend fun NonceJournal.initiate(draft: OrderRequest, asyncV6: Boolean = false): OrderRequest =
+    initiateOrder(draft, asyncV6, compact = asyncV6)
+
+internal suspend fun NonceJournal.initiateOrder(draft: OrderRequest, asyncV6: Boolean, compact: Boolean): OrderRequest {
+    require(!compact || asyncV6)
     require(draft.externalFunding && !draft.precommitted)
     draft.network.requireSigning()
     val source = draft.rumor
     val session = draft.invitationId
     require(asyncV6 || draft.network == BitcoinNetwork.REGTEST)
-    val body = source.content.withTreeTerms(draft.order.sats, asyncV6).onChain(draft.network)
+    val body = source.content.withTreeTerms(draft.order.sats, asyncV6).onChain(draft.network).wireTerms(compact)
     val reference = initialKeyReference(body, session, draft.network)
     val seed = SecureRNG.nextBytes(SEED_SIZE)
     try {
         val tree = agentContract(reference, draft.members, draft.network, threeLeaf = true, preauthorized = asyncV6)
         val nonce = if (asyncV6) tree.beforeFunding(0, seed) else initialNonce(tree, seed)
-        val content = initialContent(body, session, source.createdAt, nonce)
+        val content = initialContent(body, session, source.createdAt, nonce, compact)
         val rumor = EventFactory.createUnsignedEvent(source.pubkey, source.kind, content, {
             val direct = draft.listing == null
             val tags = if (direct) source.tags else source.tags.dropLast(1)
             tags.forEach { (key, value) -> raw(key, value) }
-            if (direct) raw(if (asyncV6) ASYNC_DIRECT else TREE_DIRECT, DIRECT_VERSION)
-            else raw(if (asyncV6) ASYNC_PRODUCT else TREE_PRODUCT, source.tags.last().last())
+            val tag = when {
+                compact -> if (direct) COMPACT_DIRECT else COMPACT_PRODUCT
+                asyncV6 -> if (direct) ASYNC_DIRECT else ASYNC_PRODUCT
+                else -> if (direct) TREE_DIRECT else TREE_PRODUCT
+            }
+            raw(tag, if (direct) DIRECT_VERSION else source.tags.last().last())
         }, source.createdAt)
         val request = OrderRequest.parse(rumor, draft.mediator)
         check(request.keyReference == reference)
@@ -73,7 +81,7 @@ suspend fun NonceJournal.initiate(draft: OrderRequest, asyncV6: Boolean = false)
 
 fun OrderRequest.initialOffer(plan: ReleaseProposal): SigningPacket {
     require(precommitted && plan.orderId == rumor.id)
-    return plan.offer(invitationId, deadline, rumor.initialPublicNonce(), this)
+    return plan.offer(invitationId, deadline, rumor.initialPubnonce(), this)
 }
 
 fun OrderRequest.initialValidation(plan: ReleaseProposal): SigningValidation {

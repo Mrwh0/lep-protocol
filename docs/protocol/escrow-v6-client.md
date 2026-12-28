@@ -5,6 +5,20 @@
 The first two people commit **before** the deposit exists. The last person
 joins **after** it confirms. That difference explains the nonce rules.
 
+## Buying again
+
+The listing identifies the offer, not the purchase. Within a NIP-17
+participant group, scope negotiation and review to the invitation ID,
+listing event ID, ordered roles and network. Keep that invitation through
+`escrow.init`; its inner rumor ID becomes the order ID. Redelivery preserves
+both IDs. A new purchase uses a fresh invitation, nonce and deposit address.
+
+Resume open negotiations and unsettled orders, including broadcast and
+recovery. After a [verified refusal](compact-orders.md#admission-refusals),
+confirmed payout or refund, or safely unfunded expiry, a later Buy can
+start another negotiation. Keep the old transcript and evidence separate.
+Do not infer a refund from a refund request, or a settlement from expiry.
+
 ## Who knows what, and when?
 
 | Participant | What they know | What they send |
@@ -19,9 +33,12 @@ sequenceDiagram
     participant M as Mediator
     participant C as Counterparty
     I->>M: 1. Order + public nonce A
-    M->>I: 2. Address + public nonce M
+    M->>I: 2. escrow.contract / pending: address + public nonce M
     Note over I,M: Initiator checks the address and funds it
-    M->>C: 3. Confirmed deposit
+    opt Deposit observed in the mempool
+        Note over I,C: Mediator sends escrow.update / unconfirmed
+    end
+    Note over I,C: 3. Mediator sends escrow.update / confirmed
     Note over C: Read the original order and contract
     C->>I: 4. Deliver goods or service
     C->>M: 5. Public nonce B + partial signature B
@@ -33,6 +50,7 @@ sequenceDiagram
 The arrows show actions in **one private NIP-17 conversation**, not separate
 channels. The initiator also receives the counterparty's contribution. The
 counterparty can read the history after funding and respond in one message.
+See [funding observations and confirmation policy](LEP-01.md#current-v6-funding).
 
 ## What does deterministic mean?
 

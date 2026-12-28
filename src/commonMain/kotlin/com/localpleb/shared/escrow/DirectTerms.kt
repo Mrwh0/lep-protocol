@@ -20,10 +20,10 @@ internal data class DirectTerms(val sats: Long, val description: String) {
     fun content(members: List<String>) = initContent(members, sats, description)
 
     companion object {
-        fun read(content: String): DirectTerms {
+        fun read(content: String, compact: Boolean = false): DirectTerms {
             val fields = Json.parseToJsonElement(content).jsonObject
-            return DirectTerms(fields.getValue("Amount").jsonPrimitive.long,
-                fields.getValue("Description").jsonPrimitive.content)
+            return DirectTerms(fields.getValue(if (compact) "amount_sat" else "Amount").jsonPrimitive.long,
+                fields.getValue(if (compact) "description" else "Description").jsonPrimitive.content)
         }
     }
 }

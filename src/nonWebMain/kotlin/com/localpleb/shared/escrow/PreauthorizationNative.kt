@@ -83,31 +83,31 @@ private fun RegtestEscrow.earlyNonce(role: Int, seed: ByteArray) =
 internal actual fun RegtestEscrow.beforeFunding(role: Int, seed: ByteArray) =
     earlyNonce(role, seed).second.toByteArray().toHexString()
 
-internal actual fun AsyncRound.signSaved(
-    role: Int, seed: ByteArray, key: PrivateKey, nonces: List<String>
+internal actual fun SellerLastSession.signSaved(
+    role: Int, seed: ByteArray, key: PrivateKey, pubnonces: List<String>
 ): String {
     val nonce = contract.earlyNonce(role, seed)
-    return requireNotNull(order.releaseSpend(receipt, false).round(nonces).sign(nonce.first, BitcoinKey(key.value)).right).toHex()
+    return requireNotNull(order.releaseSpend(receipt, false).round(pubnonces).sign(nonce.first, BitcoinKey(key.value)).right).toHex()
 }
 
-internal actual fun AsyncRound.signLast(key: PrivateKey, first: String, mediator: String): Pair<String, String> {
+internal actual fun SellerLastSession.signLast(key: PrivateKey, initiatorPubnonce: String, mediatorPubnonce: String): Pair<String, String> {
     // ACINQ exposes NonceGen, not BIP-327 DeterministicSign. Never derive a session seed from public data.
     val seed = SecureRNG.nextBytes(SEED_SIZE)
     try {
         val plan = order.releaseSpend(receipt, false)
         val (secret, pub) = plan.nonce(1, seed)
         val nonce = pub.toByteArray().toHexString()
-        val ctx = plan.round(listOf(first, nonce, mediator))
+        val ctx = plan.round(listOf(initiatorPubnonce, nonce, mediatorPubnonce))
         return nonce to requireNotNull(ctx.sign(secret, BitcoinKey(key.value)).right).toHex()
     } finally {
         seed.fill(0)
     }
 }
 
-internal actual fun AsyncRound.verify(role: Int, signature: String, nonces: List<String>): Boolean {
+internal actual fun SellerLastSession.verifyPartialSig(role: Int, partialSig: String, pubnonces: List<String>): Boolean {
     val plan = order.releaseSpend(receipt, false)
-    return plan.round(nonces).verify(ByteVector32(signature), IndividualNonce(nonces[role]), plan.keys[role])
+    return plan.round(pubnonces).verify(ByteVector32(partialSig), IndividualNonce(pubnonces[role]), plan.keys[role])
 }
 
-internal actual fun AsyncRound.combine(nonces: List<String>, parts: List<String>) =
-    requireNotNull(order.releaseSpend(receipt, false).round(nonces).aggregateSigs(parts.map { ByteVector32(it) }).right).toHex()
+internal actual fun SellerLastSession.aggregatePartialSigs(pubnonces: List<String>, partialSigs: List<String>) =
+    requireNotNull(order.releaseSpend(receipt, false).round(pubnonces).aggregateSigs(partialSigs.map { ByteVector32(it) }).right).toHex()

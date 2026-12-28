@@ -1,6 +1,7 @@
 # LEP-02: cooperative release (regtest prototype)
 
-For seller-last v6 use the [three-signer wire profile](seller-last-settlement.md).
+For seller-last v6 use the [compact exchange](compact-orders.md#cooperative-exchange)
+and [three-signer settlement rules](seller-last-settlement.md).
 The historical two-signer exchanges below do not authorize a v6 release.
 
 Payment comes only from an external Bitcoin wallet. The counterparty's partial

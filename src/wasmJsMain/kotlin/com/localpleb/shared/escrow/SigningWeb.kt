@@ -122,10 +122,10 @@ internal actual fun OrderRequest.aggregateRelease(
     fulfillment: SigningPacket,
     partial: String
 ): String {
-    require(coin.txid == plan.fundingTxId && coin.index == plan.vout)
-    val nonces = publicKeys(requireNotNull(fulfillment.buyerNonce), fulfillment.publicNonce)
+    require(coin.txid == plan.fundingTxid && coin.index == plan.vout)
+    val nonces = publicKeys(requireNotNull(fulfillment.initiatorPubnonce), fulfillment.pubnonce)
     val context = requireNotNull(agentEscrow).context(nonces, bytes(plan.sighash))
-    return exportHex(aggregate(context, publicKeys(partial, requireNotNull(fulfillment.partialSignature))))
+    return exportHex(aggregate(context, publicKeys(partial, requireNotNull(fulfillment.partialSig))))
 }
 private fun verify(ctx: JsAny, signature: JsAny, nonces: JsAny): Boolean =
     js("ctx.partialSigVerify(signature,nonces,1)")
@@ -160,10 +160,10 @@ internal actual fun localNonce(
     val message = if (order.precommitted && !seller) null else hash
     val pair = seed.withBytes { generate(Musig.nonceGen, bytes(signer), bytes(contract.outputKey), message, it) }
     return object : LocalNonce {
-        override val publicNonce = exportHex(publicPart(pair))
+        override val pubnonce = exportHex(publicPart(pair))
         override fun discard() = clear(secret(pair))
         override fun sign(key: PrivateKey, buyer: String, seller: String): String {
-            require(publicNonce == if (signer == contract.buyerKey) buyer else seller)
+            require(pubnonce == if (signer == contract.buyerKey) buyer else seller)
             val ctx = contract.context(publicKeys(buyer, seller), hash)
             return key.value.withBytes { exportHex(partial(ctx, secret(pair), it)) }
         }
@@ -173,7 +173,7 @@ internal actual fun localNonce(
 internal actual fun verifySellerPartial(order: OrderRequest, receipt: RegtestReceipt, packet: SigningPacket): Boolean {
     val plan = order.releaseProposal(receipt, 1, packet.refund)
     return requireNotNull(order.agentEscrow).verifyContribution(plan.sighash,
-        requireNotNull(packet.buyerNonce), packet.publicNonce, requireNotNull(packet.partialSignature))
+        requireNotNull(packet.initiatorPubnonce), packet.pubnonce, requireNotNull(packet.partialSig))
 }
 
 internal fun RegtestEscrow.verifyContribution(hash: String, buyer: String, seller: String, signature: String): Boolean {
@@ -272,22 +272,23 @@ private inline fun RegtestEscrow.earlyNonce(role: Int, seed: ByteArray, block: (
 internal actual fun RegtestEscrow.beforeFunding(role: Int, seed: ByteArray) =
     earlyNonce(role, seed) { exportHex(publicPart(it)) }
 
-private fun AsyncRound.round(nonces: List<String>): JsAny {
+private fun SellerLastSession.round(pubnonces: List<String>): JsAny {
     val tweak = Taproot.tapTweakHash(contract.internalKey.hexToByteArray(), contract.merkleRoot.hexToByteArray())
-    return session(Musig.Session, Musig.nonceAggregate(nonces.triple()), keys.triple(),
+    val aggnonce = Musig.nonceAggregate(pubnonces.triple())
+    return session(Musig.Session, aggnonce, keys.triple(),
         bytes(spend.sighash), bytes(tweak.toHexString()))
 }
 
-internal actual fun AsyncRound.verify(role: Int, signature: String, nonces: List<String>) =
-    verifyRole(round(nonces), bytes(signature), nonces.triple(), role)
+internal actual fun SellerLastSession.verifyPartialSig(role: Int, partialSig: String, pubnonces: List<String>) =
+    verifyRole(round(pubnonces), bytes(partialSig), pubnonces.triple(), role)
 
-internal actual fun AsyncRound.combine(nonces: List<String>, parts: List<String>) =
-    exportHex(aggregate(round(nonces), parts.triple()))
+internal actual fun SellerLastSession.aggregatePartialSigs(pubnonces: List<String>, partialSigs: List<String>) =
+    exportHex(aggregate(round(pubnonces), partialSigs.triple()))
 
-internal actual fun AsyncRound.signSaved(
-    role: Int, seed: ByteArray, key: PrivateKey, nonces: List<String>
+internal actual fun SellerLastSession.signSaved(
+    role: Int, seed: ByteArray, key: PrivateKey, pubnonces: List<String>
 ) = contract.earlyNonce(role, seed) { pair ->
-    val ctx = round(nonces)
+    val ctx = round(pubnonces)
     key.value.withBytes { exportHex(partial(ctx, secret(pair), it)) }
 }
 
@@ -296,11 +297,11 @@ private fun lastSignature(fn: JsAny, key: JsAny, others: JsAny, keys: JsAny, msg
 private fun lastNonce(result: JsAny): JsAny = js("result.publicNonce")
 private fun lastPart(result: JsAny): JsAny = js("result.partialSig")
 
-internal actual fun AsyncRound.signLast(key: PrivateKey, first: String, mediator: String): Pair<String, String> {
-    val others = Musig.nonceAggregate(publicKeys(first, mediator))
+internal actual fun SellerLastSession.signLast(key: PrivateKey, initiatorPubnonce: String, mediatorPubnonce: String): Pair<String, String> {
+    val aggothernonce = Musig.nonceAggregate(publicKeys(initiatorPubnonce, mediatorPubnonce))
     val tweak = Taproot.tapTweakHash(contract.internalKey.hexToByteArray(), contract.merkleRoot.hexToByteArray())
     val result = key.value.withBytes {
-        lastSignature(Musig.deterministicSign, it, others, keys.triple(), bytes(spend.sighash), bytes(tweak.toHexString()))
+        lastSignature(Musig.deterministicSign, it, aggothernonce, keys.triple(), bytes(spend.sighash), bytes(tweak.toHexString()))
     }
     return exportHex(lastNonce(result)) to exportHex(lastPart(result))
 }

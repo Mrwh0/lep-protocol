@@ -1,0 +1,276 @@
+[
+    {
+        "id": "c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d",
+        "pubkey": "8fd7d32d92ba6c054d8a62829fbdbf6a68667380fed273a4aadac94efa2928bc",
+        "created_at": 1798407959,
+        "kind": 14,
+        "tags": [
+            [
+                "p",
+                "8fd7d32d92ba6c054d8a62829fbdbf6a68667380fed273a4aadac94efa2928bc"
+            ],
+            [
+                "p",
+                "cb45529f82cb0e53c477fe013164c975390ce446c112ddae78db24e2a562eb0f"
+            ],
+            [
+                "p",
+                "868cc00ce39c949dd361797f0c14206f373b06f1abd5640da0c5336c9fccf585"
+            ],
+            [
+                "localpleb-order",
+                "regtest-v1:02bf62648e3ae54834a7551e7a2725e87d6697ff134230eb391f2459f96be3bc"
+            ],
+            [
+                "localpleb-escrow-direct-v6",
+                "1"
+            ]
+        ],
+        "content": "{\n    \"Type\": \"escrow.init\",\n    \"Protocol\": \"LEP-01\",\n    \"Network\": \"regtest\",\n    \"Asset\": \"BTC\",\n    \"Unit\": \"sats\",\n    \"Amount\": 100000,\n    \"Initiator\": \"npub13ltaxtvjhfkq2nv2v2pfl0dldf5xvuuqlmf88f92mty5a73f9z7q4apfu4\",\n    \"Counterparty\": \"npub1edz498uzev8983rhlcqnzexfw5useezxcyfdmtncmvjw9ftzav8swwdq24\",\n    \"Mediator\": \"npub1s6xvqr8rnj2fm5mp09lsc9pqdumnkph3402kgrdqc5eke87v7kzszwkm34\",\n    \"Description\": \"Refund fixture\",\n    \"DisputeBlocks\": 144,\n    \"Tree\": \"seller-last-v6\",\n    \"FeePolicy\": \"payout-and-mediated-refund-1pct-p2tr-v2\",\n    \"MediatorFeeSat\": 1000,\n    \"PayoutMiningSat\": 308,\n    \"ClaimMiningSat\": 486,\n    \"TraderPayoutMiningSat\": 412,\n    \"TraderRefundMiningSat\": 326,\n    \"RefundMediatorFeeSat\": 1000,\n    \"TraderRecoveryBlocks\": 1008,\n    \"SessionId\": \"02bf62648e3ae54834a7551e7a2725e87d6697ff134230eb391f2459f96be3bc\",\n    \"ExpiresAt\": 1798494359,\n    \"PublicNonce\": \"02437fe1857c82f5067a1c90cb97ed744f331cab921480a87bc04a939129c801fa026bd220c0817004628b11343abefe0a8e3116bfd097b4312468735f94cc3a9f3a\"\n}",
+        "sig": ""
+    },
+    {
+        "id": "845fbaa320c274ae598195c6c05818f11b440fcb4e4d128e700d81c959df43a5",
+        "pubkey": "868cc00ce39c949dd361797f0c14206f373b06f1abd5640da0c5336c9fccf585",
+        "created_at": 1798407960,
+        "kind": 14,
+        "tags": [
+            [
+                "p",
+                "8fd7d32d92ba6c054d8a62829fbdbf6a68667380fed273a4aadac94efa2928bc"
+            ],
+            [
+                "p",
+                "cb45529f82cb0e53c477fe013164c975390ce446c112ddae78db24e2a562eb0f"
+            ],
+            [
+                "p",
+                "868cc00ce39c949dd361797f0c14206f373b06f1abd5640da0c5336c9fccf585"
+            ],
+            [
+                "e",
+                "c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d"
+            ],
+            [
+                "localpleb-regtest-v1",
+                "{\"revision\":1,\"quote\":{\"reference\":\"c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d\",\"buyer\":\"024f814a90416c32c793a504cbf6a3d2e08413d48978cc236c1cfccf665f2554a8\",\"seller\":\"03a9005bae6b61f183bd6096b89e3717d35160fa50e52ee7319e1ebd2bdd0af162\",\"mediator\":\"02b81f1483d38beee427b9ea9a8d5593ac7c3f78e4d67d7b9147cfc4578cb5b7e8\",\"address\":\"bcrt1p3rtt5v05jk2rv0cufvxtrzyue6suq8zgemeauysvz30v3twjzwesx4yzsv\",\"amountSat\":100000,\"delayBlocks\":144},\"receipt\":null,\"state\":{\"status\":\"AWAITING_FUNDING\",\"requested_by\":null,\"request_id\":null,\"error\":null,\"available_actions\":[],\"protocol\":\"LEP-01\",\"network\":\"regtest\",\"required_confirmations\":1,\"role_commands\":true},\"type\":\"escrow.payment.request\",\"payment_uri\":\"bitcoin:bcrt1p3rtt5v05jk2rv0cufvxtrzyue6suq8zgemeauysvz30v3twjzwesx4yzsv?amount=0.00100000\",\"available_commands\":[\"/status\"],\"mediatorNonce\":\"022a4cd4576d445e53dbd35c83b419ff366a5fb1017de6347ea604144aa9bdb9d00217f2ca7020afefb161a28870e595c7553067aeaa292668de9b3def17c6d9160e\"}"
+            ]
+        ],
+        "content": "{\n    \"Type\": \"escrow.contract\",\n    \"Asset\": \"BTC\",\n    \"Unit\": \"sats\",\n    \"Amount\": 100000,\n    \"Network\": \"regtest\",\n    \"Address\": \"bcrt1p3rtt5v05jk2rv0cufvxtrzyue6suq8zgemeauysvz30v3twjzwesx4yzsv\",\n    \"MediatorNonce\": \"022a4cd4576d445e53dbd35c83b419ff366a5fb1017de6347ea604144aa9bdb9d00217f2ca7020afefb161a28870e595c7553067aeaa292668de9b3def17c6d9160e\",\n    \"OrderId\": \"c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d\",\n    \"Revision\": 1,\n    \"Commands\": {\n        \"Initiator\": [\n            \"/status\"\n        ],\n        \"Counterparty\": [\n            \"/status\"\n        ]\n    },\n    \"Status\": \"pending\"\n}",
+        "sig": ""
+    },
+    {
+        "id": "89295df989444244dc67cf5c48de5556fa13350771778bebf6ff3cfffd495792",
+        "pubkey": "868cc00ce39c949dd361797f0c14206f373b06f1abd5640da0c5336c9fccf585",
+        "created_at": 1798407960,
+        "kind": 14,
+        "tags": [
+            [
+                "p",
+                "8fd7d32d92ba6c054d8a62829fbdbf6a68667380fed273a4aadac94efa2928bc"
+            ],
+            [
+                "p",
+                "cb45529f82cb0e53c477fe013164c975390ce446c112ddae78db24e2a562eb0f"
+            ],
+            [
+                "p",
+                "868cc00ce39c949dd361797f0c14206f373b06f1abd5640da0c5336c9fccf585"
+            ],
+            [
+                "e",
+                "c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d"
+            ],
+            [
+                "localpleb-regtest-v1",
+                "{\"revision\":2,\"quote\":{\"reference\":\"c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d\",\"buyer\":\"024f814a90416c32c793a504cbf6a3d2e08413d48978cc236c1cfccf665f2554a8\",\"seller\":\"03a9005bae6b61f183bd6096b89e3717d35160fa50e52ee7319e1ebd2bdd0af162\",\"mediator\":\"02b81f1483d38beee427b9ea9a8d5593ac7c3f78e4d67d7b9147cfc4578cb5b7e8\",\"address\":\"bcrt1p3rtt5v05jk2rv0cufvxtrzyue6suq8zgemeauysvz30v3twjzwesx4yzsv\",\"amountSat\":100000,\"delayBlocks\":144},\"receipt\":{\"txid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"index\":1,\"confirmations\":1,\"testBuyer\":false,\"height\":101},\"state\":{\"status\":\"FUNDED\",\"requested_by\":null,\"request_id\":null,\"error\":null,\"available_actions\":[\"escrow.refund.request\",\"escrow.dispute.open\"],\"protocol\":\"LEP-01\",\"network\":\"regtest\",\"required_confirmations\":1,\"role_commands\":true,\"signed_fulfillment\":true},\"type\":\"escrow.funded\",\"available_commands\":[\"/status\",\"/refund\",\"/dispute\"],\"funding\":{\"txid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"vout\":1,\"amount_sat\":100000,\"status\":\"confirmed\",\"confirmations\":1},\"validation\":{\"reference\":\"c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d\",\"sessionId\":\"02bf62648e3ae54834a7551e7a2725e87d6697ff134230eb391f2459f96be3bc\",\"expiresAt\":1798494359},\"settlement\":{\"orderId\":\"c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d\",\"revision\":2,\"fundingTxId\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"vout\":1,\"inputSat\":100000,\"feeSat\":308,\"sellerSat\":98692,\"destination\":\"bcrt1p63y4ds6fcn8yf2ngl9clqvqalpt06z9w6s0fc6vjr3hu9nhrfkescyyyd2\",\"txid\":\"23f687eab75ae4de328a592ec4af1d60a4e133b803df4af60b5b11253430ee7f\",\"unsignedTx\":\"0200000001aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0100000000fdffffff028481010000000000225120d44956c349c4ce44aa68f971f0301df856fd08aed41e9c69921c6fc2cee34db3e80300000000000022512035f5100f3f1fc04178eb9d8835cadd2d2384d88daa0b4cf81f6a4d6fae2ef8f900000000\",\"sighash\":\"66e4c314027394352139f336cfbbd64a046aac376c5f152e8f73dff3c1cc243c\",\"psbt\":\"cHNidP8BAIkCAAAAAaqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqAQAAAAD9////AoSBAQAAAAAAIlEg1ElWw0nEzkSqaPlx8DAd+Fb9CK7UHpxpkhxvws7jTbPoAwAAAAAAACJRIDX1EA8/H8BBeOudiDXK3S0jhNiNqgtM+B9qTW+uLvj5AAAAAAABASughgEAAAAAACJRIIjWujH0lZQ2PxxLDLGInM6hwBxIzvPeEgwUXsit0hOzARcgeVay9UaZBiwRmco4TElJjrxe5n29zVB/QVfJGeYLP4AAAAA=\",\"service\":{\"sats\":1000,\"address\":\"bcrt1pxh63qrelrlqyz78tnkyrtjka953cfkyd4g95e7qldfxklt3wlrusv8k8fm\"}},\"mediatorNonce\":\"022a4cd4576d445e53dbd35c83b419ff366a5fb1017de6347ea604144aa9bdb9d00217f2ca7020afefb161a28870e595c7553067aeaa292668de9b3def17c6d9160e\"}"
+            ]
+        ],
+        "content": "{\n    \"Type\": \"escrow.update\",\n    \"MediatorNonce\": \"022a4cd4576d445e53dbd35c83b419ff366a5fb1017de6347ea604144aa9bdb9d00217f2ca7020afefb161a28870e595c7553067aeaa292668de9b3def17c6d9160e\",\n    \"TxId\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n    \"Vout\": 1,\n    \"Confirmations\": 1,\n    \"MediationUnlockHeight\": 245,\n    \"OrderId\": \"c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d\",\n    \"Revision\": 2,\n    \"Reference\": \"c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d\",\n    \"SessionId\": \"02bf62648e3ae54834a7551e7a2725e87d6697ff134230eb391f2459f96be3bc\",\n    \"ExpiresAt\": 1798494359,\n    \"SettlementTxId\": \"23f687eab75ae4de328a592ec4af1d60a4e133b803df4af60b5b11253430ee7f\",\n    \"Destination\": \"bcrt1p63y4ds6fcn8yf2ngl9clqvqalpt06z9w6s0fc6vjr3hu9nhrfkescyyyd2\",\n    \"InputSat\": 100000,\n    \"PayoutSat\": 98692,\n    \"FeeSat\": 308,\n    \"MediatorFeeSat\": 1000,\n    \"MediatorAddress\": \"bcrt1pxh63qrelrlqyz78tnkyrtjka953cfkyd4g95e7qldfxklt3wlrusv8k8fm\",\n    \"UnsignedTx\": \"0200000001aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0100000000fdffffff028481010000000000225120d44956c349c4ce44aa68f971f0301df856fd08aed41e9c69921c6fc2cee34db3e80300000000000022512035f5100f3f1fc04178eb9d8835cadd2d2384d88daa0b4cf81f6a4d6fae2ef8f900000000\",\n    \"PSBT\": \"cHNidP8BAIkCAAAAAaqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqAQAAAAD9////AoSBAQAAAAAAIlEg1ElWw0nEzkSqaPlx8DAd+Fb9CK7UHpxpkhxvws7jTbPoAwAAAAAAACJRIDX1EA8/H8BBeOudiDXK3S0jhNiNqgtM+B9qTW+uLvj5AAAAAAABASughgEAAAAAACJRIIjWujH0lZQ2PxxLDLGInM6hwBxIzvPeEgwUXsit0hOzARcgeVay9UaZBiwRmco4TElJjrxe5n29zVB/QVfJGeYLP4AAAAA=\",\n    \"Validation\": {\n        \"FundingConfirmed\": true,\n        \"FundingUnspent\": true,\n        \"PSBT\": \"verified\",\n        \"PublicNonce\": \"verified\",\n        \"PartialSignatures\": 0\n    },\n    \"Commands\": {\n        \"Initiator\": [\n            \"/status\",\n            \"/dispute\"\n        ],\n        \"Counterparty\": [\n            \"/status\",\n            \"/fulfilled\",\n            \"/refund\",\n            \"/dispute\"\n        ]\n    },\n    \"Status\": \"ready\"\n}",
+        "sig": ""
+    },
+    {
+        "id": "981e491576c036624f4754c044303a3493d56c6d01a9e8bff04ba19764c7cdb2",
+        "pubkey": "cb45529f82cb0e53c477fe013164c975390ce446c112ddae78db24e2a562eb0f",
+        "created_at": 1798407960,
+        "kind": 14,
+        "tags": [
+            [
+                "p",
+                "8fd7d32d92ba6c054d8a62829fbdbf6a68667380fed273a4aadac94efa2928bc"
+            ],
+            [
+                "p",
+                "cb45529f82cb0e53c477fe013164c975390ce446c112ddae78db24e2a562eb0f"
+            ],
+            [
+                "p",
+                "868cc00ce39c949dd361797f0c14206f373b06f1abd5640da0c5336c9fccf585"
+            ],
+            [
+                "e",
+                "c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d"
+            ],
+            [
+                "localpleb-regtest-chat",
+                "v1"
+            ],
+            [
+                "localpleb-refund-consent",
+                "1"
+            ]
+        ],
+        "content": "{\n    \"Type\": \"escrow.refund.consent\",\n    \"OrderId\": \"c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d\",\n    \"Revision\": 2,\n    \"FundingTxId\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n    \"Vout\": 1,\n    \"FundingHeight\": 101,\n    \"Destination\": \"bcrt1pzwth6d89d5prexxrdqg6fd6hnt5p3mjtw5f3ecycupjjrf53nvvqdjnnmm\",\n    \"RefundSat\": 98514,\n    \"FeeSat\": 486,\n    \"MediatorFeeSat\": 1000,\n    \"MediatorAddress\": \"bcrt1pxh63qrelrlqyz78tnkyrtjka953cfkyd4g95e7qldfxklt3wlrusv8k8fm\",\n    \"SettlementTxId\": \"201c35a881647f97abb8efe4bee27718531ce4ce25bdc76fbd124c492749cb51\"\n}",
+        "sig": ""
+    },
+    {
+        "id": "3659995652302bc8310ea1983d3df8c1815254dfbab4ab3aa82c35446b6881c6",
+        "pubkey": "868cc00ce39c949dd361797f0c14206f373b06f1abd5640da0c5336c9fccf585",
+        "created_at": 1798407960,
+        "kind": 14,
+        "tags": [
+            [
+                "p",
+                "8fd7d32d92ba6c054d8a62829fbdbf6a68667380fed273a4aadac94efa2928bc"
+            ],
+            [
+                "p",
+                "cb45529f82cb0e53c477fe013164c975390ce446c112ddae78db24e2a562eb0f"
+            ],
+            [
+                "p",
+                "868cc00ce39c949dd361797f0c14206f373b06f1abd5640da0c5336c9fccf585"
+            ],
+            [
+                "e",
+                "c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d"
+            ],
+            [
+                "localpleb-regtest-v1",
+                "{\"revision\":3,\"quote\":{\"reference\":\"c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d\",\"buyer\":\"024f814a90416c32c793a504cbf6a3d2e08413d48978cc236c1cfccf665f2554a8\",\"seller\":\"03a9005bae6b61f183bd6096b89e3717d35160fa50e52ee7319e1ebd2bdd0af162\",\"mediator\":\"02b81f1483d38beee427b9ea9a8d5593ac7c3f78e4d67d7b9147cfc4578cb5b7e8\",\"address\":\"bcrt1p3rtt5v05jk2rv0cufvxtrzyue6suq8zgemeauysvz30v3twjzwesx4yzsv\",\"amountSat\":100000,\"delayBlocks\":144},\"receipt\":{\"txid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"index\":1,\"confirmations\":1,\"testBuyer\":false,\"height\":101},\"state\":{\"status\":\"REFUND_REQUESTED\",\"requested_by\":\"cb45529f82cb0e53c477fe013164c975390ce446c112ddae78db24e2a562eb0f\",\"request_id\":null,\"error\":null,\"available_actions\":[\"escrow.dispute.open\"],\"protocol\":\"LEP-01\",\"network\":\"regtest\",\"required_confirmations\":1,\"role_commands\":true},\"type\":\"escrow.refund.requested\",\"available_commands\":[\"/status\",\"/dispute\"],\"funding\":{\"txid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"vout\":1,\"amount_sat\":100000,\"status\":\"confirmed\",\"confirmations\":1},\"mediatorNonce\":\"022a4cd4576d445e53dbd35c83b419ff366a5fb1017de6347ea604144aa9bdb9d00217f2ca7020afefb161a28870e595c7553067aeaa292668de9b3def17c6d9160e\"}"
+            ]
+        ],
+        "content": "{\n    \"Type\": \"escrow.update\",\n    \"MediatorNonce\": \"022a4cd4576d445e53dbd35c83b419ff366a5fb1017de6347ea604144aa9bdb9d00217f2ca7020afefb161a28870e595c7553067aeaa292668de9b3def17c6d9160e\",\n    \"TxId\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n    \"Vout\": 1,\n    \"Confirmations\": 1,\n    \"MediationUnlockHeight\": 245,\n    \"OrderId\": \"c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d\",\n    \"Revision\": 3,\n    \"Commands\": {\n        \"Initiator\": [\n            \"/status\",\n            \"/dispute\"\n        ],\n        \"Counterparty\": [\n            \"/status\",\n            \"/dispute\"\n        ]\n    },\n    \"Status\": \"refund_requested\",\n    \"RequestedBy\": \"cb45529f82cb0e53c477fe013164c975390ce446c112ddae78db24e2a562eb0f\"\n}",
+        "sig": ""
+    },
+    {
+        "id": "32ea43951b6c223d51fc56c87962919b9ef7f4ebd925983fc8e537db5a9c1c4c",
+        "pubkey": "868cc00ce39c949dd361797f0c14206f373b06f1abd5640da0c5336c9fccf585",
+        "created_at": 1798407960,
+        "kind": 14,
+        "tags": [
+            [
+                "p",
+                "8fd7d32d92ba6c054d8a62829fbdbf6a68667380fed273a4aadac94efa2928bc"
+            ],
+            [
+                "p",
+                "cb45529f82cb0e53c477fe013164c975390ce446c112ddae78db24e2a562eb0f"
+            ],
+            [
+                "p",
+                "868cc00ce39c949dd361797f0c14206f373b06f1abd5640da0c5336c9fccf585"
+            ],
+            [
+                "e",
+                "c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d"
+            ],
+            [
+                "localpleb-regtest-v1",
+                "{\"revision\":4,\"quote\":{\"reference\":\"c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d\",\"buyer\":\"024f814a90416c32c793a504cbf6a3d2e08413d48978cc236c1cfccf665f2554a8\",\"seller\":\"03a9005bae6b61f183bd6096b89e3717d35160fa50e52ee7319e1ebd2bdd0af162\",\"mediator\":\"02b81f1483d38beee427b9ea9a8d5593ac7c3f78e4d67d7b9147cfc4578cb5b7e8\",\"address\":\"bcrt1p3rtt5v05jk2rv0cufvxtrzyue6suq8zgemeauysvz30v3twjzwesx4yzsv\",\"amountSat\":100000,\"delayBlocks\":144},\"receipt\":{\"txid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"index\":1,\"confirmations\":144,\"testBuyer\":false,\"height\":101},\"state\":{\"status\":\"RESOLVED\",\"requested_by\":\"868cc00ce39c949dd361797f0c14206f373b06f1abd5640da0c5336c9fccf585\",\"request_id\":null,\"error\":null,\"available_actions\":[],\"protocol\":\"LEP-01\",\"network\":\"regtest\",\"required_confirmations\":1,\"role_commands\":true},\"type\":\"escrow.resolution\",\"available_commands\":[\"/status\"],\"funding\":{\"txid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"vout\":1,\"amount_sat\":100000,\"status\":\"confirmed\",\"confirmations\":144},\"resolution\":{\"refund\":true,\"reason\":\"Counterparty agreed to refund\",\"review\":\"981e491576c036624f4754c044303a3493d56c6d01a9e8bff04ba19764c7cdb2\",\"destination\":\"bcrt1pzwth6d89d5prexxrdqg6fd6hnt5p3mjtw5f3ecycupjjrf53nvvqdjnnmm\",\"plan\":{\"txid\":\"201c35a881647f97abb8efe4bee27718531ce4ce25bdc76fbd124c492749cb51\",\"unsignedTx\":\"0200000001aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01000000009000000002d28001000000000022512013977d34e56d023c98c36811a4b7579ae818ee4b75131ce098e06521a6919b18e80300000000000022512035f5100f3f1fc04178eb9d8835cadd2d2384d88daa0b4cf81f6a4d6fae2ef8f900000000\",\"sighash\":\"0d1bb6bf913e32d44c4da2a9e99f1a60ed19f77a1173601dc61f486e8ab3817b\",\"service\":{\"sats\":1000,\"address\":\"bcrt1pxh63qrelrlqyz78tnkyrtjka953cfkyd4g95e7qldfxklt3wlrusv8k8fm\"},\"mining\":486},\"signature\":\"b53d94e39577ac642e58af4b91b6a7eae94e71399bf337b6a85d35a2d440657d4de64a57053cd66683eba0e3729355c2085786fd1171abc33bcd31ebfef2ba10\",\"consentId\":\"981e491576c036624f4754c044303a3493d56c6d01a9e8bff04ba19764c7cdb2\"},\"mediatorNonce\":\"022a4cd4576d445e53dbd35c83b419ff366a5fb1017de6347ea604144aa9bdb9d00217f2ca7020afefb161a28870e595c7553067aeaa292668de9b3def17c6d9160e\"}"
+            ]
+        ],
+        "content": "{\n    \"Type\": \"escrow.resolution\",\n    \"MediatorNonce\": \"022a4cd4576d445e53dbd35c83b419ff366a5fb1017de6347ea604144aa9bdb9d00217f2ca7020afefb161a28870e595c7553067aeaa292668de9b3def17c6d9160e\",\n    \"TxId\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n    \"Vout\": 1,\n    \"Confirmations\": 144,\n    \"MediationUnlockHeight\": 245,\n    \"OrderId\": \"c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d\",\n    \"Revision\": 4,\n    \"Outcome\": \"refund\",\n    \"Reason\": \"Counterparty agreed to refund\",\n    \"Review\": \"981e491576c036624f4754c044303a3493d56c6d01a9e8bff04ba19764c7cdb2\",\n    \"RefundConsent\": \"981e491576c036624f4754c044303a3493d56c6d01a9e8bff04ba19764c7cdb2\",\n    \"Destination\": \"bcrt1pzwth6d89d5prexxrdqg6fd6hnt5p3mjtw5f3ecycupjjrf53nvvqdjnnmm\",\n    \"InputSat\": 100000,\n    \"FeeSat\": 486,\n    \"MediatorFeeSat\": 1000,\n    \"MediatorAddress\": \"bcrt1pxh63qrelrlqyz78tnkyrtjka953cfkyd4g95e7qldfxklt3wlrusv8k8fm\",\n    \"RefundSat\": 98514,\n    \"SettlementTxId\": \"201c35a881647f97abb8efe4bee27718531ce4ce25bdc76fbd124c492749cb51\",\n    \"UnsignedTx\": \"0200000001aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01000000009000000002d28001000000000022512013977d34e56d023c98c36811a4b7579ae818ee4b75131ce098e06521a6919b18e80300000000000022512035f5100f3f1fc04178eb9d8835cadd2d2384d88daa0b4cf81f6a4d6fae2ef8f900000000\",\n    \"MediatorSignature\": \"b53d94e39577ac642e58af4b91b6a7eae94e71399bf337b6a85d35a2d440657d4de64a57053cd66683eba0e3729355c2085786fd1171abc33bcd31ebfef2ba10\",\n    \"Commands\": {\n        \"Initiator\": [\n            \"/status\",\n            \"/claim\"\n        ],\n        \"Counterparty\": [\n            \"/status\"\n        ]\n    },\n    \"Status\": \"resolved\",\n    \"RequestedBy\": \"868cc00ce39c949dd361797f0c14206f373b06f1abd5640da0c5336c9fccf585\"\n}",
+        "sig": ""
+    },
+    {
+        "id": "d9e1c4434d49e413f216c473578e53d2cdefa1a6ab83e411b33bb32ed6439afd",
+        "pubkey": "8fd7d32d92ba6c054d8a62829fbdbf6a68667380fed273a4aadac94efa2928bc",
+        "created_at": 1798407960,
+        "kind": 14,
+        "tags": [
+            [
+                "p",
+                "8fd7d32d92ba6c054d8a62829fbdbf6a68667380fed273a4aadac94efa2928bc"
+            ],
+            [
+                "p",
+                "cb45529f82cb0e53c477fe013164c975390ce446c112ddae78db24e2a562eb0f"
+            ],
+            [
+                "p",
+                "868cc00ce39c949dd361797f0c14206f373b06f1abd5640da0c5336c9fccf585"
+            ],
+            [
+                "e",
+                "c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d"
+            ],
+            [
+                "localpleb-regtest-chat",
+                "v1"
+            ]
+        ],
+        "content": "{\n    \"Type\": \"escrow.claim.refund\",\n    \"OrderId\": \"c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d\",\n    \"Revision\": 4,\n    \"SessionId\": \"02bf62648e3ae54834a7551e7a2725e87d6697ff134230eb391f2459f96be3bc\",\n    \"Reference\": \"32ea43951b6c223d51fc56c87962919b9ef7f4ebd925983fc8e537db5a9c1c4c\",\n    \"TxId\": \"201c35a881647f97abb8efe4bee27718531ce4ce25bdc76fbd124c492749cb51\",\n    \"SignedTx\": \"02000000000101aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01000000009000000002d28001000000000022512013977d34e56d023c98c36811a4b7579ae818ee4b75131ce098e06521a6919b18e80300000000000022512035f5100f3f1fc04178eb9d8835cadd2d2384d88daa0b4cf81f6a4d6fae2ef8f90440b53d94e39577ac642e58af4b91b6a7eae94e71399bf337b6a85d35a2d440657d4de64a57053cd66683eba0e3729355c2085786fd1171abc33bcd31ebfef2ba10408e0a128ce7eacf56351c868a6cfdc70e7478fdc1ac30eda6ff31873cc0f133febf7c37aea1047ed1dc63495c08ac2c9eed3f31d824f2cbeeac2e844817ba9d4149029000b275204f814a90416c32c793a504cbf6a3d2e08413d48978cc236c1cfccf665f2554a8ad20b81f1483d38beee427b9ea9a8d5593ac7c3f78e4d67d7b9147cfc4578cb5b7e8ac61c17956b2f54699062c1199ca384c49498ebc5ee67dbdcd507f4157c919e60b3f80124ee1b9102da864b4602149bb57bc02e16688388e2eb525c1fed49fb4adf06988fc1837eaa6e85a9b041e69afc8c24ea82faa899fc8424b8c50b112e5ac42b500000000\"\n}",
+        "sig": ""
+    },
+    {
+        "id": "b566e9a470e3cd18fbdcf3bfa8e0ab4361500593bf57d5230a9ad7bf2e348a8d",
+        "pubkey": "868cc00ce39c949dd361797f0c14206f373b06f1abd5640da0c5336c9fccf585",
+        "created_at": 1798407960,
+        "kind": 14,
+        "tags": [
+            [
+                "p",
+                "8fd7d32d92ba6c054d8a62829fbdbf6a68667380fed273a4aadac94efa2928bc"
+            ],
+            [
+                "p",
+                "cb45529f82cb0e53c477fe013164c975390ce446c112ddae78db24e2a562eb0f"
+            ],
+            [
+                "p",
+                "868cc00ce39c949dd361797f0c14206f373b06f1abd5640da0c5336c9fccf585"
+            ],
+            [
+                "e",
+                "c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d"
+            ],
+            [
+                "localpleb-regtest-v1",
+                "{\"revision\":5,\"quote\":{\"reference\":\"c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d\",\"buyer\":\"024f814a90416c32c793a504cbf6a3d2e08413d48978cc236c1cfccf665f2554a8\",\"seller\":\"03a9005bae6b61f183bd6096b89e3717d35160fa50e52ee7319e1ebd2bdd0af162\",\"mediator\":\"02b81f1483d38beee427b9ea9a8d5593ac7c3f78e4d67d7b9147cfc4578cb5b7e8\",\"address\":\"bcrt1p3rtt5v05jk2rv0cufvxtrzyue6suq8zgemeauysvz30v3twjzwesx4yzsv\",\"amountSat\":100000,\"delayBlocks\":144},\"receipt\":{\"txid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"index\":1,\"confirmations\":144,\"testBuyer\":false,\"height\":101},\"state\":{\"status\":\"BROADCAST\",\"requested_by\":\"8fd7d32d92ba6c054d8a62829fbdbf6a68667380fed273a4aadac94efa2928bc\",\"request_id\":null,\"error\":null,\"available_actions\":[],\"protocol\":\"LEP-01\",\"network\":\"regtest\",\"required_confirmations\":1,\"role_commands\":true},\"type\":\"escrow.broadcast\",\"available_commands\":[\"/status\"],\"funding\":{\"txid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"vout\":1,\"amount_sat\":100000,\"status\":\"confirmed\",\"confirmations\":144},\"payout\":{\"txid\":\"201c35a881647f97abb8efe4bee27718531ce4ce25bdc76fbd124c492749cb51\",\"confirmations\":0,\"reference\":\"d9e1c4434d49e413f216c473578e53d2cdefa1a6ab83e411b33bb32ed6439afd\",\"refund\":true,\"mediated\":true},\"mediatorNonce\":\"022a4cd4576d445e53dbd35c83b419ff366a5fb1017de6347ea604144aa9bdb9d00217f2ca7020afefb161a28870e595c7553067aeaa292668de9b3def17c6d9160e\"}"
+            ]
+        ],
+        "content": "{\n    \"Type\": \"escrow.broadcast\",\n    \"MediatorNonce\": \"022a4cd4576d445e53dbd35c83b419ff366a5fb1017de6347ea604144aa9bdb9d00217f2ca7020afefb161a28870e595c7553067aeaa292668de9b3def17c6d9160e\",\n    \"TxId\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n    \"Vout\": 1,\n    \"Confirmations\": 144,\n    \"MediationUnlockHeight\": 245,\n    \"OrderId\": \"c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d\",\n    \"Revision\": 5,\n    \"SettlementTxId\": \"201c35a881647f97abb8efe4bee27718531ce4ce25bdc76fbd124c492749cb51\",\n    \"SettlementConfirmations\": 0,\n    \"Reference\": \"d9e1c4434d49e413f216c473578e53d2cdefa1a6ab83e411b33bb32ed6439afd\",\n    \"Outcome\": \"refund\",\n    \"Path\": \"mediated\",\n    \"Commands\": {\n        \"Initiator\": [\n            \"/status\"\n        ],\n        \"Counterparty\": [\n            \"/status\"\n        ]\n    },\n    \"Status\": \"broadcast\",\n    \"RequestedBy\": \"8fd7d32d92ba6c054d8a62829fbdbf6a68667380fed273a4aadac94efa2928bc\"\n}",
+        "sig": ""
+    },
+    {
+        "id": "130a942a62fecdda25a60200a9c0050a07a1e8d7c768882cccbd38c0534082f9",
+        "pubkey": "868cc00ce39c949dd361797f0c14206f373b06f1abd5640da0c5336c9fccf585",
+        "created_at": 1798407960,
+        "kind": 14,
+        "tags": [
+            [
+                "p",
+                "8fd7d32d92ba6c054d8a62829fbdbf6a68667380fed273a4aadac94efa2928bc"
+            ],
+            [
+                "p",
+                "cb45529f82cb0e53c477fe013164c975390ce446c112ddae78db24e2a562eb0f"
+            ],
+            [
+                "p",
+                "868cc00ce39c949dd361797f0c14206f373b06f1abd5640da0c5336c9fccf585"
+            ],
+            [
+                "e",
+                "c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d"
+            ],
+            [
+                "localpleb-regtest-v1",
+                "{\"revision\":6,\"quote\":{\"reference\":\"c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d\",\"buyer\":\"024f814a90416c32c793a504cbf6a3d2e08413d48978cc236c1cfccf665f2554a8\",\"seller\":\"03a9005bae6b61f183bd6096b89e3717d35160fa50e52ee7319e1ebd2bdd0af162\",\"mediator\":\"02b81f1483d38beee427b9ea9a8d5593ac7c3f78e4d67d7b9147cfc4578cb5b7e8\",\"address\":\"bcrt1p3rtt5v05jk2rv0cufvxtrzyue6suq8zgemeauysvz30v3twjzwesx4yzsv\",\"amountSat\":100000,\"delayBlocks\":144},\"receipt\":{\"txid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"index\":1,\"confirmations\":144,\"testBuyer\":false,\"height\":101},\"state\":{\"status\":\"REFUNDED\",\"requested_by\":\"8fd7d32d92ba6c054d8a62829fbdbf6a68667380fed273a4aadac94efa2928bc\",\"request_id\":null,\"error\":null,\"available_actions\":[],\"protocol\":\"LEP-01\",\"network\":\"regtest\",\"required_confirmations\":1,\"role_commands\":true},\"type\":\"escrow.refunded\",\"available_commands\":[\"/status\"],\"funding\":{\"txid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"vout\":1,\"amount_sat\":100000,\"status\":\"confirmed\",\"confirmations\":144},\"payout\":{\"txid\":\"201c35a881647f97abb8efe4bee27718531ce4ce25bdc76fbd124c492749cb51\",\"confirmations\":1,\"reference\":\"d9e1c4434d49e413f216c473578e53d2cdefa1a6ab83e411b33bb32ed6439afd\",\"refund\":true,\"mediated\":true},\"mediatorNonce\":\"022a4cd4576d445e53dbd35c83b419ff366a5fb1017de6347ea604144aa9bdb9d00217f2ca7020afefb161a28870e595c7553067aeaa292668de9b3def17c6d9160e\"}"
+            ]
+        ],
+        "content": "{\n    \"Type\": \"escrow.refunded\",\n    \"MediatorNonce\": \"022a4cd4576d445e53dbd35c83b419ff366a5fb1017de6347ea604144aa9bdb9d00217f2ca7020afefb161a28870e595c7553067aeaa292668de9b3def17c6d9160e\",\n    \"TxId\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n    \"Vout\": 1,\n    \"Confirmations\": 144,\n    \"MediationUnlockHeight\": 245,\n    \"OrderId\": \"c056f7ca7cdb3d5b6909c5674e11320541fa3a7cae9bcf5f3b97ddc200d1338d\",\n    \"Revision\": 6,\n    \"SettlementTxId\": \"201c35a881647f97abb8efe4bee27718531ce4ce25bdc76fbd124c492749cb51\",\n    \"SettlementConfirmations\": 1,\n    \"Reference\": \"d9e1c4434d49e413f216c473578e53d2cdefa1a6ab83e411b33bb32ed6439afd\",\n    \"Outcome\": \"refund\",\n    \"Path\": \"mediated\",\n    \"Commands\": {\n        \"Initiator\": [\n            \"/status\"\n        ],\n        \"Counterparty\": [\n            \"/status\"\n        ]\n    },\n    \"Status\": \"refunded\",\n    \"RequestedBy\": \"8fd7d32d92ba6c054d8a62829fbdbf6a68667380fed273a4aadac94efa2928bc\"\n}",
+        "sig": ""
+    }
+]

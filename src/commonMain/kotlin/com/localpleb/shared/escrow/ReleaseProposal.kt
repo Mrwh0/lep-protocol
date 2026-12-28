@@ -2,6 +2,7 @@ package com.localpleb.shared.escrow
 
 import com.localpleb.shared.nostr.EventFactory
 import com.localpleb.shared.nostr.models.NostrEnvelope
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -19,11 +20,11 @@ internal val proposalJson = Json { prettyPrint = true }
 data class ReleaseProposal(
     val orderId: String,
     val revision: Long,
-    val fundingTxId: String,
+    @SerialName("fundingTxId") val fundingTxid: String,
     val vout: Int,
     val inputSat: Long,
     val feeSat: Long,
-    val sellerSat: Long,
+    @SerialName("sellerSat") val payoutSat: Long,
     val destination: String,
     val txid: String,
     val unsignedTx: String,
@@ -60,13 +61,13 @@ fun OrderRequest.releaseProposal(receipt: RegtestReceipt, revision: Long, refund
     return buildRelease(receipt, revision, refund)
 }
 
-internal fun OrderRequest.groupMessage(author: String, text: String) =
+internal fun OrderRequest.groupMessage(author: String, text: String, at: Long? = null) =
     EventFactory.createUnsignedEvent(author, rumor.kind, text, {
         members.forEach { p(it) }
         e(rumor.id)
         raw("localpleb-regtest-chat", "v1")
         listing?.let { subject(it.id) }
-    })
+    }, at)
 
 fun OrderRequest.proposalMessage(proposal: ReleaseProposal, funded: Boolean = true): NostrEnvelope {
     require(proposal.orderId == rumor.id)
@@ -74,12 +75,12 @@ fun OrderRequest.proposalMessage(proposal: ReleaseProposal, funded: Boolean = tr
         put("Type", "escrow.proposal")
         put("Action", "release")
         put("Revision", proposal.revision)
-        put("FundingTxId", proposal.fundingTxId)
+        put("FundingTxId", proposal.fundingTxid)
         put("Vout", proposal.vout)
         put("InputSat", proposal.inputSat)
         put("FeeSat", proposal.feeSat)
         proposal.service?.putFields(this)
-        put(if (structured) "PayoutSat" else "SellerSat", proposal.sellerSat)
+        put(if (structured) "PayoutSat" else "SellerSat", proposal.payoutSat)
         put("Destination", proposal.destination)
         put("TxId", proposal.txid)
         put("UnsignedTx", proposal.unsignedTx)

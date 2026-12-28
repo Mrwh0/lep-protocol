@@ -1,5 +1,13 @@
 # LEP protocol
 
+**Regtest.29:** [Admission refusals](docs/protocol/compact-orders.md#admission-refusals)
+bind `escrow.update` / `declined` to one initiation. No contract or
+payment instruction is issued. A repeat purchase uses a fresh invitation.
+
+**Regtest.28:** [Compact transport](docs/protocol/compact-orders.md) is the
+default for all seller-last v6 orders, on Regtest and Testnet3. Wire version
+7 changes encoding only. Use `journal.initiate(draft, asyncV6 = true)`.
+
 **Regtest.24:** [Testnet3 seller-last orders](docs/protocol/testnet3.md)
 are opt-in. The artifact name retains the experimental Regtest series.
 
@@ -64,7 +72,8 @@ funds. An order can start in a private conversation; no product is required.
 ## Implementer references
 
 - [LEP-04: seller-last v6 recovery, wire format and signed vectors](docs/protocol/LEP-04.md)
-- [Complete exchange](docs/protocol/escrow-round.md)
+- [Current seller-last v6 exchange](docs/protocol/compact-orders.md#cooperative-exchange)
+- [Historical v3 exchange](docs/protocol/escrow-round.md)
 - [LEP-01: order coordination](docs/protocol/LEP-01.md)
 - [LEP-02: cooperative settlement](docs/protocol/LEP-02.md)
 - [LEP-03: reviewed disputes](docs/protocol/LEP-03.md)
@@ -85,7 +94,7 @@ sha256sum --check --strict release.sha256
 The standalone mediator consumes the pinned local JVM artifact:
 
 ```kotlin
-implementation("org.localpleb:lep-protocol-jvm:0.1.0-regtest.24")
+implementation("org.localpleb:lep-protocol-jvm:0.1.0-regtest.29")
 ```
 
 The LocalPleb client builds these sources as its `:lep` Gradle module using

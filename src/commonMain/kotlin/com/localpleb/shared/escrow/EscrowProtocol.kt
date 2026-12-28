@@ -56,14 +56,15 @@ data class EscrowCommand(
     })
 
     fun chatMessage(author: String, operator: String, peer: String, text: String): NostrEnvelope {
-        require(text.trim() == type.slash || text == actionJson())
+        val payload = Json.encodeToString(this)
+        require(text == payload || text.trim() == type.slash || text == actionJson())
         require(hexId.matches(peer))
         require(peer != author && peer != operator && author != operator)
         return EventFactory.createUnsignedEvent(author, CHAT_MESSAGE, text, {
             p(operator)
             e(orderId)
             raw(PEER, peer)
-            raw(COMMAND_DATA, Json.encodeToString(this@EscrowCommand))
+            if (text != payload) raw(COMMAND_DATA, payload)
             raw(COMMAND, VERSION)
         })
     }
@@ -80,8 +81,9 @@ data class EscrowCommand(
             require(message.kind == CHAT_MESSAGE && isCommand(message))
             val data = message.tags.singleOrNull { it.firstOrNull() == COMMAND_DATA }?.getOrNull(1)
             val command = Json.decodeFromString<EscrowCommand>(data ?: message.content)
-            val expected = if (data == null) command.message(message.pubkey, operator)
-            else command.chatMessage(message.pubkey, operator, requireNotNull(peer(message)), message.content)
+            val peer = peer(message)
+            val expected = if (peer == null) command.message(message.pubkey, operator)
+            else command.chatMessage(message.pubkey, operator, peer, message.content)
             require(message.tags == expected.tags)
             return command
         }

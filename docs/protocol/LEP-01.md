@@ -1,11 +1,39 @@
 # LEP-01: LocalPleb escrow coordination
 
-Experimental LocalPleb protocol, not a published NIP. Enabled only on
-the local relay and disconnected Bitcoin regtest. The Android and Wasm
+Experimental LocalPleb protocol, not a published NIP. The Android and Wasm
 chat commands (`/status`, `/fulfilled`, `/release`, `/refund`, `/dispute`) are clients
 of this protocol. No HTTP API or agent credentials
 are needed beyond the participant's Nostr account and signed inbox list.
 
+## Current v6 funding
+
+Use [compact JSON](compact-orders.md) for direct and listed orders on
+Regtest and Testnet3. Wire version 7 identifies the encoding, not a new
+settlement protocol. The initiator sends `escrow.init` without a status.
+Before admission, [a refusal](compact-orders.md#admission-refusals) is a
+non-payable `escrow.update` with `status: "declined"` sent only to the
+initiator. It ends that request, not all purchases of the product.
+For admitted orders the mediator reports observations to both traders in the same conversation:
+
+| `type` | `status` | What the mediator observed |
+| --- | --- | --- |
+| `escrow.contract` | `pending` | Contract issued, no deposit yet. `receipt` is null. |
+| `escrow.update` | `unconfirmed` | Matching unspent output in the mempool. `receipt.confirmations` and `receipt.height` are zero. |
+| `escrow.update` | `confirmed` | Matching unspent output in the active chain. `receipt.confirmations` is at least one and `receipt.height` is the inclusion height. |
+
+If the first observation is already mined, send `confirmed` without
+inventing a mempool observation. If a reorganization returns the deposit
+to the mempool, report `unconfirmed` again at a newer revision.
+
+`receipt.confirmations` is the observed depth. `state.required_confirmations`
+is the escrow policy, currently 1. When eligible, the same `confirmed`
+reply carries `validation` and `settlement_txid`. Check the proposal and
+live coin before signing. There is no separate `ready` funding status or
+`escrow.funded` message in regtest.28. See the [full exchange](compact-orders.md#cooperative-exchange).
+
+## Historical wire formats
+
+The following examples describe earlier encodings, not the compact v6 body.
 The [v3 OpenAPI 2.0 reference](openapi-v3.yaml) describes the message
 bodies and command tags, plus the separate read-only Core adapter used
 before local signing. The Wasm server serves `/protocol/v3/openapi.yaml`.
@@ -225,16 +253,21 @@ and rejected requests go only to the requester. Duplicate
 `(order_id, author, request_id)` requests have no further effect. If a
 reply is missing, send a new status request.
 
-The inner reply has ordered `p` tags as above, `subject`, `e` referencing
+### Historical structured replies
+
+For the [current compact format](compact-orders.md), the final tag is
+`["localpleb-escrow-update-v7","1"]`. Only the body contains the update.
+
+The older inner reply has ordered `p` tags as above, `subject`, `e` referencing
 the order ID, then `["localpleb-regtest-v1","<update JSON>"]`. The kind 14
 `content` is itself a JSON object encoded as text. Show the original content
 of every distinct rumor, including older plain-text messages. Never rewrite
 a previous reply when a newer revision arrives.
 
-New funding messages contain `Type`, `Status` and `Commands` (slash commands).
+These historical funding messages contain `Type`, `Status` and `Commands` (slash commands).
 Each includes `OrderId` and `Revision`. Only the contract includes `Address`, `Asset` (`BTC`), `Unit`
 (`sats`), integer `Amount` and `Network` (`regtest`). The authenticated `e`
-tag identifies the order on every update. The three stages are separate messages:
+tag identifies the order on every update. Historical combinations include:
 
 | Type | Status | Additional fields |
 | --- | --- | --- |

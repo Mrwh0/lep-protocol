@@ -1,5 +1,12 @@
 # Seller-last v6: settlement wire profile
 
+For new orders use the [current compact exchange](compact-orders.md#cooperative-exchange).
+The examples below preserve the exact historical bytes. In particular,
+the fixture's `Status: ready` corresponds to `status: "confirmed"` with
+a verified proposal in regtest.28. Do not rewrite signed transcripts.
+
+## Historical regtest.24 vectors
+
 This is the `OrderRequest` flow in `0.1.0-regtest.24`, not the separate
 preauthorization experiment. The counterparty may be offline when the
 initiator pays. The mediator must still participate **after** funding
