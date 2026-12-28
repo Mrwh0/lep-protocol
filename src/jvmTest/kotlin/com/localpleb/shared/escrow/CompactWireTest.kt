@@ -131,6 +131,10 @@ class CompactWireTest {
             """{"id":"bike","stall_id":"s","name":"City bicycle","currency":"SAT","price":180000}"""
         ) { signHashSchnorr(it, keys[1]) }
         val product = OrderRequest.create(members[0], members[2], listing, agent = true)
+        val legacy = OrderRequest.parse(product.rumor, members[2])
+        assertEquals(product.rumor.id, legacy.orderId)
+        assertNotEquals(product.orderId, legacy.orderId)
+        assertFails { DisposableJournal().initiate(legacy, asyncV6 = true) }
         val baseline = payout(product, false)
         val compact = payout(product, true)
         assertTrue(compact.bodies < baseline.bodies)
@@ -144,6 +148,7 @@ class CompactWireTest {
         val buyer = DisposableJournal()
         val operator = DisposableJournal()
         val order = buyer.initiateOrder(product, asyncV6 = true, compact = compact)
+        assertEquals(if (compact) product.orderId else order.initEventId, order.orderId)
         val pubnonce = operator.prepareMediator(order)
         val coin = RegtestReceipt("12".repeat(32), 0, 1, false, 101)
         val plan = order.releaseProposal(coin, 3)

@@ -54,6 +54,7 @@ internal suspend fun NonceJournal.initiateOrder(draft: OrderRequest, asyncV6: Bo
     draft.network.requireSigning()
     val source = draft.rumor
     val session = draft.sessionId
+    require(!compact || draft.orderId == session)
     require(asyncV6 || draft.network == BitcoinNetwork.REGTEST)
     val body = source.content.withTreeTerms(draft.order.sats, asyncV6).onChain(draft.network).wireTerms(compact)
     val reference = initialKeyReference(body, session, draft.network)

@@ -377,6 +377,7 @@ class OrderRequest private constructor(
             return directRequest(rumor, roles, DirectTerms.read(rumor.content, rumor.compactInit))
         }
 
+        /** With agent=true this is a local draft. Send only the result of NonceJournal.initiate. */
         fun create(
             initiator: String,
             operator: String,
@@ -394,10 +395,13 @@ class OrderRequest private constructor(
                 val tag = if (agent) EXTERNAL_PRODUCT else PREVIEW_PRODUCT
                 raw(tag, Json.encodeToString(listing.copy(relayUrl = null)))
             })
-            return parse(rumor, operator)
+            return checkedRequest(rumor, operator, listingDraft = agent)
         }
 
-        fun parse(rumor: NostrEnvelope, operator: String): OrderRequest {
+        fun parse(rumor: NostrEnvelope, operator: String): OrderRequest =
+            checkedRequest(rumor, operator, listingDraft = false)
+
+        private fun checkedRequest(rumor: NostrEnvelope, operator: String, listingDraft: Boolean): OrderRequest {
             require(isRequest(rumor))
             val tag = rumor.tags.last()
             require(tag.size == 2 && tag.last().encodeToByteArray().size <= MAX_LISTING_BYTES)
@@ -421,7 +425,10 @@ class OrderRequest private constructor(
             val product = productJson.decodeFromString<ProductContent>(listing.content)
             require(product.name.isNotBlank() && product.price.isFinite() && product.price >= 0)
             val session = invite.validateOrderTags(rumor.copy(tags = rumor.tags.dropLast(1)), rumor.compactInit)
-            val order = TestOrder(rumor.customerOrderId ?: rumor.id, product.price, product.currency)
+            // The local draft reuses the old external-request template. Only historical wire
+            // requests use that template's event ID as their order ID.
+            val id = if (listingDraft) session else rumor.customerOrderId ?: rumor.id
+            val order = TestOrder(id, product.price, product.currency)
             val reference = if (structured) {
                 val body = initContent(members, listing, product)
                 if (async || tag.first() == TREE_PRODUCT) rumor.validateInitial(

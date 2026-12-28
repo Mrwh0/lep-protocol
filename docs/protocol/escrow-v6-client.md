@@ -22,6 +22,13 @@ including [verified refusals](compact-orders.md#admission-refusals),
 unresolved deposits and recovery records.
 Do not infer a refund from a refund request, or a settlement from expiry.
 
+Use `draft.orderId` from `OrderRequest.create(..., agent = true)` or
+`OrderRequest.direct(...)`. If the conversation already exists, supply its
+ID as `orderId` when rebuilding the listing draft. Only publish the result
+of `journal.initiate(draft.draftFor(network), asyncV6 = true)`. Never send
+or restore `draft.rumor` as an initiation: its template is also used by
+historical external requests, which retain their event-based IDs on replay.
+
 ## Who knows what, and when?
 
 | Participant | What they know | What they send |
