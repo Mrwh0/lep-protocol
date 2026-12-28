@@ -54,7 +54,7 @@ class TraderFallbackTest {
         val order = OrderRequest.parse(invitation(100_000), members.last())
         val contract = assertNotNull(order.agentEscrow)
         val receipt = RegtestReceipt("ef".repeat(32), 1, 2, false, 101)
-        val quote = RegtestQuote(order.rumor.id, contract.buyerKey, contract.sellerKey, contract.mediatorKey,
+        val quote = RegtestQuote(order.orderId, contract.buyerKey, contract.sellerKey, contract.mediatorKey,
             contract.address, order.order.sats, contract.disputeBlocks)
         val state = EscrowState(EscrowPhase.SETTLEMENT_HELD, order.mediator, null, null, emptyList(),
             "LEP-01", "regtest", 1, roleCommands = true)
@@ -75,7 +75,7 @@ class TraderFallbackTest {
         val contract = assertNotNull(order.agentEscrow)
         val receipt = RegtestReceipt("ef".repeat(32), 1, 2, false, 101)
         val coin = FundingCoin("regtest", receipt.txid, 1, 102, 2, contract.scriptPubKey, 100_000)
-        val quote = RegtestQuote(order.rumor.id, contract.buyerKey, contract.sellerKey, contract.mediatorKey,
+        val quote = RegtestQuote(order.orderId, contract.buyerKey, contract.sellerKey, contract.mediatorKey,
             contract.address, coin.sats, contract.disputeBlocks)
         for (refund in listOf(false, true)) {
             val plan = TraderFallback(order, receipt, refund, coin)

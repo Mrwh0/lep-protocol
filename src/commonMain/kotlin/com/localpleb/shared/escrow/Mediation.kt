@@ -104,7 +104,7 @@ data class Resolution(
     fun verifyClaim(order: OrderRequest, approval: NostrEnvelope, rumor: NostrEnvelope, claim: SignedRelease) {
         val current = order.readReply(approval)
         require(current.resolution == this && claim.mediated && claim.refund == refund)
-        require(claim.orderId == order.rumor.id && claim.sessionId == order.invitationId && claim.txid == plan.txid)
+        require(claim.orderId == order.orderId && claim.sessionId == order.sessionId && claim.txid == plan.txid)
         require(claim.reference == approval.id && claim.revision == current.revision)
         val expected = claim.message(order)
         require(rumor.pubkey == recipient(order) && rumor.kind == expected.kind && rumor.tags == expected.tags)
@@ -121,7 +121,7 @@ data class Resolution(
         require(identity.xOnlyPublicKey().value.toHexString() == recipient(order))
         val signature = order.cooperativeKey(identity).signLeaf(plan)
         val type = if (refund) CLAIM_REFUND else CLAIM_PAYOUT
-        val claim = SignedRelease(type, order.rumor.id, current.revision, order.invitationId, approval.id,
+        val claim = SignedRelease(type, order.orderId, current.revision, order.sessionId, approval.id,
             plan.txid, signedTx(requireNotNull(order.agentEscrow), signature))
         verifyClaim(order, approval, claim.message(order), claim)
         return claim

@@ -37,7 +37,7 @@ class SettlementFeesTest {
         order.recoverFeeKey(identities.last()).value.fill(0)
         val old = draft(33000)
         val source = old.rumor
-        val body = initialContent(source.content, old.invitationId, source.createdAt, init.initialPubnonce())
+        val body = initialContent(source.content, old.sessionId, source.createdAt, init.initialPubnonce())
         for (version in listOf(3, 4)) {
             val oldOrder = EventFactory.createUnsignedEvent(buyer, source.kind, body, {
                 source.tags.forEach { (key, value) -> raw(key, value) }

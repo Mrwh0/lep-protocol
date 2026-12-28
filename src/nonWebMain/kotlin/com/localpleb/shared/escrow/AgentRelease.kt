@@ -41,7 +41,7 @@ internal actual fun OrderRequest.buildRelease(
     val spend = releaseSpend(receipt, refund)
     val fees = settlementFees(refund)
     return ReleaseProposal(
-        rumor.id, revision, receipt.txid, receipt.index, order.sats, fees.mining, fees.net,
+        orderId, revision, receipt.txid, receipt.index, order.sats, fees.mining, fees.net,
         destination(refund), spend.tx.txid.toString(),
         Transaction.write(spend.tx).toHexString(), spend.digest.toHex(),
         Base64.encode(Psbt.write(spend.unsignedPsbt()).toByteArray()), fees.service
@@ -51,7 +51,7 @@ internal actual fun OrderRequest.buildRelease(
 /** Rebuild from local terms, not the coordinator's destination, amount, or transaction. */
 internal fun OrderRequest.verifyRelease(current: OrderUpdate, proposal: ReleaseProposal): RegtestSpend {
     require(current.phase == EscrowPhase.RELEASE_REQUESTED)
-    current.quote.validate(rumor.id, order.sats, requireNotNull(agentEscrow))
+    current.quote.validate(orderId, order.sats, requireNotNull(agentEscrow))
     val state = requireNotNull(current.state)
     state.validate(this, current)
     require(state.requestedBy == members.first() && state.error == null)

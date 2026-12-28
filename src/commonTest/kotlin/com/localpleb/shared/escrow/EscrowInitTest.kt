@@ -30,7 +30,10 @@ class EscrowInitTest {
     fun eitherParticipantCanPublishButOnlyTheInitiatorFunds() {
         for (author in listOf(funder, peer)) {
             val event = listing(author)
-            val request = OrderRequest.create(funder.pub(), mediator, event, true, peer.pub())
+            val id = newOrderId()
+            val request = OrderRequest.create(funder.pub(), mediator, event, true, peer.pub(), id)
+            assertEquals(id, request.orderId)
+            assertEquals(id, request.order.reference)
             val init = Json.parseToJsonElement(request.rumor.content).jsonObject
             assertEquals("escrow.init", init.getValue("Type").jsonPrimitive.content)
             assertEquals("7500", init.getValue("Amount").jsonPrimitive.content)

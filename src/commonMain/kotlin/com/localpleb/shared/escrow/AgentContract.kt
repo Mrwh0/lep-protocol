@@ -54,7 +54,7 @@ fun OrderRequest.recoverFeeKey(identity: PrivateKey): PrivateKey {
 
 fun OrderRequest.feeReference(): SettlementKey {
     val output = requireNotNull(mediatorOutput)
-    val record = SettlementKey(rumor.id, keyReference, refund = false, mediatorFee = true, network = network)
+    val record = SettlementKey(orderId, keyReference, refund = false, mediatorFee = true, network = network)
     check(record.address(mediator) == output.address)
     return record
 }
@@ -63,7 +63,7 @@ fun OrderRequest.feeReference(): SettlementKey {
 internal fun OrderRequest.recoverDestinationKey(identity: PrivateKey): PrivateKey {
     val owner = identity.xOnlyPublicKey().value.toHexString()
     require(agentAddresses != null && owner in members.take(2))
-    return SettlementKey(rumor.id, keyReference, owner == initiator, network = network).recover(identity)
+    return SettlementKey(orderId, keyReference, owner == initiator, network = network).recover(identity)
 }
 
 private val SettlementKey.purpose get() = when {

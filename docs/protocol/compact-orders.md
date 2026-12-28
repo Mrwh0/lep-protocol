@@ -16,23 +16,62 @@ count. A verified signing proposal may accompany `confirmed`; its presence
 does not change the transaction status. Clients must verify it separately.
 Signed regtest.26 and regtest.27 history is read as originally sent.
 
+## Order identity
+
+Starting with regtest.30, the client opening a mediated purchase MUST
+generate a fresh `order_id`: 32 bytes from a cryptographically secure RNG,
+encoded as 64 lowercase hex characters. It MUST NOT derive the ID from
+the product, timestamp, participants or an earlier purchase. This is a
+LEP rule within a NIP-17 group, not a NIP-17 requirement. NIP-15 uses
+a customer-generated `id` to correlate checkout messages, not to define
+chat rooms. LocalPleb uses `order_id` as the thread key within that group;
+there is no additional random chat ID.
+
+1. The first listing message carries `localpleb-trade-chat` with value
+   `v2:<network>:<order_id>` after the three ordered `p` tags and listing
+   `subject`. The listing title and client message ID follow. Every trader
+   reply and welcome before initiation preserves the order context. This
+   is negotiation, not an escrow request. For a direct escrow, generate
+   the ID when drafting the new order; do not forward the private DM.
+2. The funding initiator MUST reuse that ID in `escrow.init` JSON and in
+   `["localpleb-order","v2:<order_id>"]` immediately before the final
+   initiation tag. Validate both against one another. The canonical kind
+   14 rumor ID is `init_event_id`. It commits to terms, roles, timestamp
+   and public nonce. It is not a field in its own body or a gift-wrap ID.
+3. Group replies use `["e","<init_event_id>"]` followed by the same
+   `localpleb-order` tag. Structured order bodies use `order_id`. Command
+   JSON carries both IDs and its own `request_id`; the command `e` tag
+   references `init_event_id` followed by the same order tag. Trader-only recovery uses that same `e`
+   reference and puts `order_id` in the authenticated body. Signing
+   `session_id` equals the order ID for the initial seller-last round;
+   it does not replace independent recovery session IDs or event references.
+4. Verify the NIP-17 author, ordered roles, exact listing revision, chain,
+   ID and canonical initiation before acting. A second initiation MUST NOT
+   replace an existing order. A retry preserves the original rumor and
+   retries only missing encrypted copies. A new purchase, even during a
+   dispute or after refusal, MUST use a new ID and fresh signing material.
+
+Legacy `regtest-v1:<session_id>` initiations keep their event-based order
+IDs, `session_id` field and original tags. Never migrate signed bytes,
+rewrite wallet keys, or treat a failed validation as a legacy request.
+
 ## Admission refusals
 
 Before creating a contract, a mediator can decline the authenticated
-`escrow.init`. Regtest.29 uses this exact compact body (substitute the
-64-character lowercase hex initiation rumor ID):
+`escrow.init`. Use this exact compact body:
 
 ```json
-{"type":"escrow.update","order_id":"<init rumor id>","status":"declined","reason":"capacity_reached"}
+{"type":"escrow.update","order_id":"<order_id>","status":"declined","reason":"capacity_reached"}
 ```
 
 The other defined reason is `funding_direction_required`. The mediator
 wraps the kind 14 rumor only for the initiator. Its inner tags, in order,
 are the three `p` tags in role order, `e` with the initiation rumor ID,
+the `localpleb-order` tag for customer-assigned orders,
 `["localpleb-regtest-chat","v1"]`, and, for listing orders only, `subject`
 with the exact listing event ID. There is no order-update tag, revision,
 quote, receipt, address, command, or signing session from the mediator.
-The referenced initiation binds the network and invitation.
+The referenced initiation binds the network and order.
 
 After NIP-17 authentication, use `order.readDecline` rather than `readReply`.
 Verify the exact canonical content, ID, author and tags against the parsed
@@ -69,7 +108,7 @@ deposit does not mean the counterparty has been paid.
 
 | Message | Compact representation |
 | --- | --- |
-| Initiation | Final tag `localpleb-escrow-init-v7` (original signed listing) or `localpleb-escrow-direct-v7` (`1`). Compact snake_case JSON with `amount_sat`, `session_id`, `expires_at`, `pubnonce`. |
+| Initiation | Final tag `localpleb-escrow-init-v7` (original signed listing) or `localpleb-escrow-direct-v7` (`1`). Compact snake_case JSON with `amount_sat`, `order_id`, `expires_at`, `pubnonce`. |
 | Mediator update | Final tag `["localpleb-escrow-update-v7","1"]`. One canonical JSON body, no second copy of the entire update. The author contributes `pubnonce` and, at fulfillment, `partial_sig`. |
 | Seller fulfillment | `pubnonce`, `partial_sig`, `initiator_pubnonce` and `mediator_pubnonce` are scoped by the original order, not array position. `funding_txid` and `vout` identify the deposit; `txid` identifies the payout. |
 | Consent | Tag `["localpleb-refund-consent","2"]`. Seller authorizes the exact `funding_txid`, `vout`, height, revision, fees, address and `settlement_txid`. |
@@ -77,13 +116,13 @@ deposit does not mean the counterparty has been paid.
 
 `CompactWire.kt` defines the canonical key spelling. For v7 reconstruct
 the initiation terms in writer order as compact UTF-8 JSON without the
-final `session_id`, `expires_at` and `pubnonce`, **not** as pretty v6 JSON.
+final `order_id` (historically `session_id`), `expires_at` and `pubnonce`, **not** as pretty v6 JSON.
 Use those bytes for `initialKeyReference`. This intentionally produces a
 distinct commitment. Preserve all v6 bytes and historical derivation labels.
 Recovery packages retain their existing format and embed the exact original
 init. Independent recovery software must support the embedded version.
 Structured commands carry the canonical `type`, `order_id`, `revision`,
-`request_id` body once. A typed slash command keeps the literal user text
+`request_id`, `init_event_id` body once. A typed slash command keeps the literal user text
 and carries its structured data in the authenticated tag. Two-trader
 recovery messages use the same field naming as the original order.
 

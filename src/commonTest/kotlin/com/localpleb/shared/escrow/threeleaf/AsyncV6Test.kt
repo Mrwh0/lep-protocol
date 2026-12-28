@@ -18,6 +18,7 @@ import com.localpleb.shared.escrow.approveRefund
 import com.localpleb.shared.escrow.authorizeFulfillment
 import com.localpleb.shared.escrow.initialValidation
 import com.localpleb.shared.escrow.initiate
+import com.localpleb.shared.escrow.newOrderId
 import com.localpleb.shared.escrow.prepareMediator
 import com.localpleb.shared.escrow.refundConsent
 import com.localpleb.shared.escrow.release
@@ -62,20 +63,29 @@ class AsyncV6Test {
         val listing = EventFactory.createSignedEvent(members[1], 30018,
             """{"id":"p","stall_id":"s","name":"Speaker","currency":"SAT","price":100000}"""
         ) { signHashSchnorr(it, keys[1]) }
+        val purchase = newOrderId()
         val draft = if (direct) OrderRequest.direct(members[0], members[1], members[2], 7500, "Test")
-            else OrderRequest.create(members[0], members[2], listing, agent = true)
+            else OrderRequest.create(members[0], members[2], listing, agent = true, orderId = purchase)
+        if (!direct) assertEquals(purchase, draft.orderId)
+        assertTrue(draft.orderId != draft.rumor.id)
         fun receive(from: Int, to: Int, message: NostrEnvelope): NostrEnvelope {
             assertEquals(members, message.tags.filter { it.first() == "p" }.map { it[1] })
             return checkNotNull(handleKind1059EventFull(wrapMessage(keys[from], message, members[to]), keys[to]))
         }
         val a = Journal()
         val m = Journal()
-        val buyer = a.initiate(draft.draftFor(network), asyncV6 = true)
+        val selected = draft.draftFor(network)
+        assertEquals(draft.orderId, selected.orderId)
+        val buyer = a.initiate(selected, asyncV6 = true)
         val order = OrderRequest.parse(receive(0, 2, buyer.rumor), members[2])
+        assertEquals(draft.orderId, buyer.orderId)
+        assertEquals(draft.orderId, order.orderId)
+        assertEquals(buyer.rumor.id, order.initEventId)
+        assertTrue(order.orderId != order.initEventId)
         val tree = checkNotNull(order.agentEscrow)
         val nonce = m.prepareMediator(order)
         assertFails { m.prepareMediator(order) }
-        val quote = RegtestQuote(order.rumor.id, tree.buyerKey, tree.sellerKey, tree.mediatorKey,
+        val quote = RegtestQuote(order.orderId, tree.buyerKey, tree.sellerKey, tree.mediatorKey,
             tree.address, order.order.sats, tree.disputeBlocks)
         assertEquals(network, order.network)
         assertTrue(order.compactWire && order.asyncV6)

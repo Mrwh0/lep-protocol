@@ -32,7 +32,7 @@ class SellerLastRecoveryTest {
             val signer = SecureSigner(owner) { signHashSchnorr(it, keys[i]) }
             val text = SellerLastRecovery.export(order, receipt, coin(1), signer)
             assertFalse(keys.any { it.value.toHexString() in text })
-            val id = order.rumor.id
+            val id = order.orderId
             assertFails { SellerLastRecovery.read(text, id, members[(i + 1) % 3]) }
             assertFails { SellerLastRecovery.read(text, "00".repeat(32), owner) }
             assertFails { SellerLastRecovery.read(text.replace(receipt.txid, "cd".repeat(32)), id, owner) }

@@ -57,7 +57,15 @@ Either trader can be the listing author. Neither a Buy/Sell label nor the
 listing author determines who funds. The role describes the obligation to
 fund, not proof of who owned the transaction inputs.
 
-The initiator's first authenticated order rumor ID is `order_id`. Use full
+For current v6, follow [order identity](compact-orders.md#order-identity).
+The opening client MUST generate a fresh random 32-byte `order_id` for
+each purchase, including simultaneous purchases on the same listing.
+Keep it through settlement. `init_event_id` identifies the exact later
+initiation and belongs in `e` references. Starting a discussion never
+creates a contract, authorizes a signature or pays a deposit.
+
+The v3 examples below are historical: only the old formats use the
+initiator's first authenticated order rumor ID as `order_id`. Use full
 lowercase hex, not `npub`, in tags. The three ordered `p` tags identify
 initiator, counterparty and mediator.
 
