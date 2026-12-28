@@ -38,7 +38,7 @@ suspend fun NonceJournal.prepare(
     try {
         val nonce = localNonce(order, requireNotNull(current.receipt), false, seed)
         val offer = try {
-            plan.newOffer(nonce.publicNonce, order)
+            plan.newOffer(nonce.pubnonce, order)
         } finally {
             nonce.discard()
         }
@@ -64,16 +64,16 @@ internal suspend fun NonceJournal.consume(
     if (order.precommitted) require(offer == order.initialOffer(plan))
     else order.readPacket(offer.message(order), plan)
     offer.checkTime()
-    fulfillment.verifySeller(order, receipt, offer)
+    fulfillment.verifyFulfillment(order, receipt, offer)
     val seed = take(if (order.precommitted) order.initialBinding() else offer.binding(account, plan, order.network))
     return try {
         offer.checkTime()
         val nonce = localNonce(order, receipt, false, seed, fulfillment.refund)
         try {
-            require(nonce.publicNonce == offer.publicNonce)
+            require(nonce.pubnonce == offer.pubnonce)
             val child = order.cooperativeKey(identity)
             try {
-                nonce.sign(child, offer.publicNonce, fulfillment.publicNonce)
+                nonce.sign(child, offer.pubnonce, fulfillment.pubnonce)
             } finally {
                 child.value.fill(0)
             }

@@ -14,9 +14,12 @@ private const val CONSENT_TAG = "localpleb-refund-consent"
 
 /** Routing only. Always verify the authenticated inner rumor against the live deposit. */
 fun refundConsentOrderId(message: NostrEnvelope): String? = runCatching {
-    if (message.tags.lastOrNull() != listOf(CONSENT_TAG, "1")) return null
+    val tag = message.tags.lastOrNull()
+    val compact = tag == listOf(CONSENT_TAG, "2")
+    if (!compact && tag != listOf(CONSENT_TAG, "1")) return null
     val body = Json.parseToJsonElement(message.content).jsonObject
-    if (body["Type"]?.jsonPrimitive?.content == CONSENT) body.getValue("OrderId").jsonPrimitive.content else null
+    if (body[if (compact) "type" else "Type"]?.jsonPrimitive?.content != CONSENT) return null
+    body.getValue(if (compact) "order_id" else "OrderId").jsonPrimitive.content
 }.getOrNull()
 
 // The transaction is knowable before CSV maturity. Only mediationPlan may authorize signing it.
@@ -37,18 +40,19 @@ private fun OrderRequest.consent(coin: RegtestReceipt, revision: Long, at: Long?
         put("SettlementTxId", tx.txid)
     }
     // Pasting the JSON into ordinary chat is not consent.
-    return EventFactory.createUnsignedEvent(counterparty, rumor.kind, proposalJson.encodeToString(body), {
+    val text = if (compactWire) body.compactFields().toString() else proposalJson.encodeToString(body)
+    return EventFactory.createUnsignedEvent(counterparty, rumor.kind, text, {
         members.forEach { p(it) }
         e(rumor.id)
         raw("localpleb-regtest-chat", "v1")
         listing?.let { subject(it.id) }
-        raw(CONSENT_TAG, "1")
+        raw(CONSENT_TAG, if (compactWire) "2" else "1")
     }, at)
 }
 
 fun SigningRequest.refundConsent(account: String): NostrEnvelope {
     require(refund && copy(refund = false).canRefund && account == order.counterparty)
-    require(buyer == order.rumor && !order.expired())
+    require(contribution == order.rumor && !order.expired())
     order.fundingPlan(current, proposal)
     return order.consent(requireNotNull(current.receipt), current.revision, null)
 }

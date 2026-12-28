@@ -49,7 +49,7 @@ class SellerLastVectorTest {
                 put("unsignedTx", payout.unsignedTx)
                 put("sighash", payout.sighash)
                 put("mining", payout.feeSat)
-                put("net", payout.sellerSat)
+                put("net", payout.payoutSat)
                 put("service", Json.encodeToJsonElement(payout.service))
             }
             for (path in Fallback.entries) {

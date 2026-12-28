@@ -65,8 +65,8 @@ data class OrderUpdate(
     val settlement: ReleaseProposal? = null,
     val payout: PayoutNotice? = null,
     val resolution: Resolution? = null,
-    val mediatorNonce: String? = null,
-    val mediatorPartial: String? = null,
+    @SerialName("mediatorNonce") val mediatorPubnonce: String? = null,
+    @SerialName("mediatorPartial") val mediatorPartialSig: String? = null,
     val genesis: String? = null
 ) {
     val phase get() = state?.status ?: fundingPhase(revision, receipt)
@@ -86,8 +86,8 @@ data class OrderUpdate(
         }
         genesis?.let { put("Genesis", it) }
         if (request) put("Address", quote.address)
-        mediatorNonce?.let { put("MediatorNonce", it) }
-        mediatorPartial?.let { put("MediatorPartialSignature", it) }
+        mediatorPubnonce?.let { put("MediatorNonce", it) }
+        mediatorPartialSig?.let { put("MediatorPartialSignature", it) }
         receipt?.let {
             put("TxId", it.txid)
             if (structured) put("Vout", it.index)
@@ -108,13 +108,13 @@ data class OrderUpdate(
     })
 
     internal fun validateSigning(order: OrderRequest) {
-        require(order.asyncV6 == (mediatorNonce != null))
-        mediatorNonce?.let {
-            validatePublicNonce(it)
-            require(it != order.rumor.initialPublicNonce())
+        require(order.asyncV6 == (mediatorPubnonce != null))
+        mediatorPubnonce?.let {
+            validatePubnonce(it)
+            require(it != order.rumor.initialPubnonce())
         }
-        require((mediatorPartial != null) == (order.asyncV6 && (phase == EscrowPhase.FULFILLED || acceptingRefund)))
-        mediatorPartial?.let { require(it.matches(Regex("[0-9a-f]{64}"))) }
+        require((mediatorPartialSig != null) == (order.asyncV6 && (phase == EscrowPhase.FULFILLED || acceptingRefund)))
+        mediatorPartialSig?.let { require(it.matches(Regex("[0-9a-f]{64}"))) }
         validatePayout(order)
         require((phase == EscrowPhase.RESOLVED) == (resolution != null))
         resolution?.verify(order, requireNotNull(receipt))
@@ -145,7 +145,7 @@ data class OrderUpdate(
             body.put("SettlementTxId", it.txid)
             body.put("Destination", it.destination)
             body.put("InputSat", it.inputSat)
-            body.put(if (phase == EscrowPhase.FUNDED) "PayoutSat" else "RefundSat", it.sellerSat)
+            body.put(if (phase == EscrowPhase.FUNDED) "PayoutSat" else "RefundSat", it.payoutSat)
             body.put("FeeSat", it.feeSat)
             it.service?.putFields(body)
             body.put("UnsignedTx", it.unsignedTx)
@@ -156,12 +156,12 @@ data class OrderUpdate(
             put("FundingUnspent", true)
             put("PSBT", "verified")
             put("PublicNonce", "verified")
-            put("PartialSignatures", if (mediatorPartial != null) 2 else if (fulfilled) 1 else 0)
+            put("PartialSignatures", if (mediatorPartialSig != null) 2 else if (fulfilled) 1 else 0)
             if (fulfilled) put("CounterpartySignature", "verified")
         }
     }
 
-    private fun messageType(legacy: Boolean, structured: Boolean) = when {
+    internal fun messageType(legacy: Boolean, structured: Boolean) = when {
         legacy -> requireNotNull(type)
         payout != null || resolution != null -> eventType()
         phase != EscrowPhase.AWAITING_FUNDING -> "escrow.update"
@@ -176,7 +176,7 @@ data class OrderUpdate(
                 if (role == COUNTERPARTY) actions + EscrowAction.REFUND.slash else actions
             })
         signingReady -> Json.encodeToJsonElement(phase.roleCommands(structured).mapValues { (_, actions) ->
-            if (mediatorNonce == null || oldCommands || state?.availableActions?.contains(EscrowAction.REFUND) == true)
+            if (mediatorPubnonce == null || oldCommands || state?.availableActions?.contains(EscrowAction.REFUND) == true)
                 actions else actions - EscrowAction.REFUND.slash
         })
         structured -> Json.encodeToJsonElement(state?.commands(true) ?: emptyMap())
@@ -184,7 +184,7 @@ data class OrderUpdate(
         else -> Json.encodeToJsonElement(requireNotNull(availableCommands))
     }
 
-    private fun messageStatus(legacy: Boolean) = when {
+    internal fun messageStatus(legacy: Boolean) = when {
         legacy -> funding?.status ?: "pending"
         signingReady && phase == EscrowPhase.FUNDED -> "ready"
         phase == EscrowPhase.AWAITING_FUNDING -> "pending"
@@ -247,7 +247,8 @@ class OrderRequest private constructor(
     }
     val title = terms.title
     private val format = rumor.tags.last().first()
-    val asyncV6 = format == ASYNC_PRODUCT || format == ASYNC_DIRECT
+    val compactWire = rumor.compactInit
+    val asyncV6 = compactWire || format == ASYNC_PRODUCT || format == ASYNC_DIRECT
     val supportsAgreedRefund = asyncV6 && rumor.hasMediatedPolicy()
     val precommitted = asyncV6 || format == TREE_PRODUCT || format == TREE_DIRECT
     val allowsCooperativeRefund get() = precommitted && !asyncV6
@@ -269,6 +270,11 @@ class OrderRequest private constructor(
     fun reply(update: OrderUpdate): NostrEnvelope {
         if (genesis != null) require(update.state?.network == network.id)
         val formatted = update.copy(genesis = genesis).withMetadata()
+        if (compactWire) {
+            formatted.quote.validate(rumor.id, order.sats, agentEscrow)
+            formatted.validateSigning(this)
+            return envelope(formatted, formatted.compactContent())
+        }
         return envelope(formatted, formatted.content(structured = structured))
     }
 
@@ -284,18 +290,27 @@ class OrderRequest private constructor(
         update.availableCommands?.let { append("\n\nCommands: ${it.joinToString(" ")}") }
     }
 
-    private fun envelope(update: OrderUpdate, text: String): NostrEnvelope {
+    private fun envelope(update: OrderUpdate, text: String, at: Long? = null): NostrEnvelope {
         require(update.quote.reference == rumor.id)
         return EventFactory.createUnsignedEvent(members.last(), CHAT_MESSAGE, text, {
             members.forEach { p(it) }
             listing?.let { subject(it.id) }
             e(rumor.id)
-            raw(UPDATE, Json.encodeToString(update))
-        })
+            if (compactWire) raw(COMPACT_UPDATE, "1") else raw(UPDATE, Json.encodeToString(update))
+        }, at)
     }
 
     fun readReply(message: NostrEnvelope): OrderUpdate {
         require(message.kind == CHAT_MESSAGE && message.pubkey == members.last())
+        if (compactWire) {
+            require(message.tags.lastOrNull() == listOf(COMPACT_UPDATE, "1") && message.sig.isNullOrEmpty())
+            val update = decodeCompactUpdate(message.content)
+            val expected = envelope(update, message.content, message.createdAt)
+            require(message.tags == expected.tags && message.id == expected.id)
+            requireNotNull(update.state).validate(this, update)
+            update.validateSigning(this)
+            return update
+        }
         val update = Json.decodeFromString<OrderUpdate>(message.tags.last().last())
         require(update.genesis == genesis && (genesis == null || update.state?.network == network.id))
         val legacy = update.isLegacy()
@@ -343,10 +358,10 @@ class OrderRequest private constructor(
             val members = listOf(roles.buyer, roles.seller, roles.mediator)
             val order = TestOrder(rumor.id, terms.sats.toFloat(), "SAT")
             val body = terms.content(members)
-            val chain = if (!draft && rumor.tags.last().first() == ASYNC_DIRECT) rumor.escrowNetwork()
-                else BitcoinNetwork.REGTEST
+            val async = !draft && (rumor.tags.last().first() == ASYNC_DIRECT || rumor.compactInit)
+            val chain = if (async) rumor.escrowNetwork() else BitcoinNetwork.REGTEST
             val reference = if (draft) rumor.id else rumor.validateInitial(
-                body.withTreeTerms(terms.sats, rumor.tags.last().first() == ASYNC_DIRECT, rumor.hasMediatedPolicy()), session, chain)
+                body.withTreeTerms(terms.sats, async, rumor.hasMediatedPolicy()), session, chain)
             val title = "Escrow ${rumor.id.take(ORDER_PREFIX)}"
             return OrderRequest(rumor, members, null, OrderTerms(title, order), session, reference, chain)
         }
@@ -355,7 +370,7 @@ class OrderRequest private constructor(
             require(rumor.tags.last().last() == DIRECT_VERSION)
             val peer = requireNotNull(rumor.tags.getOrNull(1)?.getOrNull(1))
             val roles = RegtestInvitation(null, rumor.pubkey, peer, operator)
-            return directRequest(rumor, roles, DirectTerms.read(rumor.content))
+            return directRequest(rumor, roles, DirectTerms.read(rumor.content, rumor.compactInit))
         }
 
         fun create(
@@ -381,7 +396,7 @@ class OrderRequest private constructor(
             require(isRequest(rumor))
             val tag = rumor.tags.last()
             require(tag.size == 2 && tag.last().encodeToByteArray().size <= MAX_LISTING_BYTES)
-            val async = tag.first() == ASYNC_DIRECT || tag.first() == ASYNC_PRODUCT
+            val async = rumor.compactInit || tag.first() == ASYNC_DIRECT || tag.first() == ASYNC_PRODUCT
             val chain = if (async) rumor.escrowNetwork() else BitcoinNetwork.REGTEST
             if (async || tag.first() == TREE_DIRECT || tag.first() == TREE_PRODUCT) {
                 require(rumor.sig.isNullOrEmpty())
@@ -390,7 +405,7 @@ class OrderRequest private constructor(
                 }, rumor.createdAt)
                 require(canonical.id == rumor.id)
             }
-            if (tag.first() == TREE_DIRECT || tag.first() == ASYNC_DIRECT) return parseDirect(rumor, operator)
+            if (tag.first() in setOf(TREE_DIRECT, ASYNC_DIRECT, COMPACT_DIRECT)) return parseDirect(rumor, operator)
             val listing = Json.decodeFromString<NostrEnvelope>(tag.last())
             require(listing.kind == PRODUCT_KIND && listing.verify())
             val structured = async || tag.first() in setOf(INIT_PRODUCT, EXTERNAL_PRODUCT, PREVIEW_PRODUCT, TREE_PRODUCT)
@@ -417,10 +432,13 @@ class OrderRequest private constructor(
 
         fun isRequest(message: NostrEnvelope) = when (message.tags.lastOrNull()?.firstOrNull()) {
             PRODUCT, AGENT_PRODUCT, INIT_PRODUCT, EXTERNAL_PRODUCT, PREVIEW_PRODUCT, TREE_PRODUCT, TREE_DIRECT,
-            ASYNC_PRODUCT, ASYNC_DIRECT -> true
+            ASYNC_PRODUCT, ASYNC_DIRECT, COMPACT_PRODUCT, COMPACT_DIRECT -> true
             else -> false
         }
-        fun isUpdate(message: NostrEnvelope) = message.tags.lastOrNull()?.firstOrNull() == UPDATE
+        fun isUpdate(message: NostrEnvelope) = when (message.tags.lastOrNull()?.firstOrNull()) {
+            UPDATE, COMPACT_UPDATE -> true
+            else -> false
+        }
     }
 }
 

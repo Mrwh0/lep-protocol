@@ -47,7 +47,7 @@ class TraderFallback(
             put("txid", spend.txid)
             put("Signature", signature)
         }
-        return EventFactory.createUnsignedEvent(author, CHAT_MESSAGE, body.toString(), {
+        return EventFactory.createUnsignedEvent(author, CHAT_MESSAGE, order.encodeFields(body), {
             traders.forEach { p(it) }
             e(order.rumor.id)
             raw("localpleb-traders", "v5")
@@ -83,7 +83,7 @@ class TraderFallback(
     // Only accept authenticated kind 14 rumors; rebuild every field from local terms.
     private fun signature(rumor: NostrEnvelope, author: String, key: String): String {
         require(rumor.content.length <= 1024 && rumor.sig.isNullOrEmpty())
-        val value = Json.parseToJsonElement(rumor.content).jsonObject.getValue("Signature").jsonPrimitive.content
+        val value = Json.parseToJsonElement(rumor.content).jsonObject.getValue(order.fieldName("Signature")).jsonPrimitive.content
         require(value.matches(Regex("[0-9a-f]{128}")))
         require(rumor.copy(sig = "", relayUrl = null) == message(author, value, rumor.createdAt))
         require(verifyHashSignatureSchnorr(spend.sighash.hexToByteArray(), value.hexToByteArray(),

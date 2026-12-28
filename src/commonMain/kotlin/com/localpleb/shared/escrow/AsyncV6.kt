@@ -6,10 +6,10 @@ import com.localpleb.shared.crypto.util.sha256
 import com.localpleb.shared.nostr.models.NostrEnvelope
 
 internal expect fun RegtestEscrow.beforeFunding(role: Int, seed: ByteArray): String
-internal expect fun AsyncRound.signSaved(role: Int, seed: ByteArray, key: PrivateKey, nonces: List<String>): String
-internal expect fun AsyncRound.signLast(key: PrivateKey, first: String, mediator: String): Pair<String, String>
-internal expect fun AsyncRound.verify(role: Int, signature: String, nonces: List<String>): Boolean
-internal expect fun AsyncRound.combine(nonces: List<String>, parts: List<String>): String
+internal expect fun SellerLastSession.signSaved(role: Int, seed: ByteArray, key: PrivateKey, pubnonces: List<String>): String
+internal expect fun SellerLastSession.signLast(key: PrivateKey, initiatorPubnonce: String, mediatorPubnonce: String): Pair<String, String>
+internal expect fun SellerLastSession.verifyPartialSig(role: Int, partialSig: String, pubnonces: List<String>): Boolean
+internal expect fun SellerLastSession.aggregatePartialSigs(pubnonces: List<String>, partialSigs: List<String>): String
 
 private fun OrderRequest.operatorBinding() =
     sha256("LocalPleb/mediator-nonce/v6:$keyReference".encodeToByteArray()).toHexString()
@@ -20,8 +20,8 @@ suspend fun NonceJournal.prepareMediator(order: OrderRequest): String {
     val seed = SecureRNG.nextBytes(SEED_SIZE)
     try {
         val value = requireNotNull(order.agentEscrow).beforeFunding(2, seed)
-        validatePublicNonce(value)
-        require(value != order.rumor.initialPublicNonce())
+        validatePubnonce(value)
+        require(value != order.rumor.initialPubnonce())
         insert(order.operatorBinding(), seed)
         return value
     } finally {
@@ -30,7 +30,7 @@ suspend fun NonceJournal.prepareMediator(order: OrderRequest): String {
 }
 
 /** Key order stays initiator, counterparty, mediator regardless of when each party joins. */
-internal class AsyncRound(val order: OrderRequest, val receipt: RegtestReceipt) {
+internal class SellerLastSession(val order: OrderRequest, val receipt: RegtestReceipt) {
     val contract = requireNotNull(order.agentEscrow)
     val keys = listOf(contract.buyerKey, contract.sellerKey, contract.mediatorKey)
     val spend = order.releaseProposal(receipt, 1)
@@ -39,23 +39,23 @@ internal class AsyncRound(val order: OrderRequest, val receipt: RegtestReceipt) 
         require(order.asyncV6 && receipt.confirmations > 0 && !receipt.testBuyer)
     }
 
-    fun nonces(packet: SigningPacket): List<String> {
-        val first = order.rumor.initialPublicNonce()
-        require(packet.buyerNonce == first)
-        return listOf(first, packet.publicNonce, requireNotNull(packet.mediatorNonce)).also {
+    fun pubnonces(packet: SigningPacket): List<String> {
+        val initiatorPubnonce = order.rumor.initialPubnonce()
+        require(packet.initiatorPubnonce == initiatorPubnonce)
+        return listOf(initiatorPubnonce, packet.pubnonce, requireNotNull(packet.mediatorPubnonce)).also {
             require(it.distinct().size == 3)
-            it.forEach(::validatePublicNonce)
+            it.forEach(::validatePubnonce)
         }
     }
 
-    suspend fun signOnce(role: Int, journal: NonceJournal, identity: PrivateKey, nonces: List<String>): String {
+    suspend fun signOnce(role: Int, journal: NonceJournal, identity: PrivateKey, pubnonces: List<String>): String {
         val child = if (role == 2) order.mediationKey(identity) else order.cooperativeKey(identity)
         try {
             require(child.publicKey().value.toHexString() == keys[role])
             val seed = journal.take(if (role == 2) order.operatorBinding() else order.initialBinding())
             try {
-                require(seed.size == SEED_SIZE && contract.beforeFunding(role, seed) == nonces[role])
-                return signSaved(role, seed, child, nonces).also { check(verify(role, it, nonces)) }
+                require(seed.size == SEED_SIZE && contract.beforeFunding(role, seed) == pubnonces[role])
+                return signSaved(role, seed, child, pubnonces).also { check(verifyPartialSig(role, it, pubnonces)) }
             } finally {
                 seed.fill(0)
             }
@@ -68,22 +68,22 @@ internal class AsyncRound(val order: OrderRequest, val receipt: RegtestReceipt) 
 /** Only after a fresh chain lookup and authenticated counterparty fulfillment. */
 suspend fun NonceJournal.authorizeFulfillment(
     order: OrderRequest, receipt: RegtestReceipt, revision: Long, message: NostrEnvelope,
-    expectedNonce: String, identity: PrivateKey
+    expectedMediatorPubnonce: String, identity: PrivateKey
 ): String {
     require(order.asyncV6 && message.pubkey == order.counterparty)
     val plan = order.releaseProposal(receipt, revision)
     val packet = order.readPacket(message, plan)
-    require(packet.mediatorNonce == expectedNonce)
+    require(packet.mediatorPubnonce == expectedMediatorPubnonce)
     packet.checkTime()
-    packet.verifySeller(order, receipt, order.initialOffer(plan))
-    val round = AsyncRound(order, receipt)
-    return round.signOnce(2, this, identity, round.nonces(packet))
+    packet.verifyFulfillment(order, receipt, order.initialOffer(plan))
+    val round = SellerLastSession(order, receipt)
+    return round.signOnce(2, this, identity, round.pubnonces(packet))
 }
 
-internal fun AsyncRound.verifiedParts(packet: SigningPacket, update: OrderUpdate): List<String> {
-    require(update.mediatorNonce == packet.mediatorNonce)
-    val nonces = nonces(packet)
-    val partial = requireNotNull(update.mediatorPartial)
-    require(verify(2, partial, nonces))
-    return listOf(requireNotNull(packet.partialSignature), partial)
+internal fun SellerLastSession.verifiedPartialSigs(packet: SigningPacket, update: OrderUpdate): List<String> {
+    require(update.mediatorPubnonce == packet.mediatorPubnonce)
+    val pubnonces = pubnonces(packet)
+    val mediatorPartialSig = requireNotNull(update.mediatorPartialSig)
+    require(verifyPartialSig(2, mediatorPartialSig, pubnonces))
+    return listOf(requireNotNull(packet.partialSig), mediatorPartialSig)
 }

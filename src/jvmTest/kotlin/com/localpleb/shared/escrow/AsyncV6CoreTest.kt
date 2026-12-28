@@ -31,7 +31,12 @@ class AsyncV6CoreTest {
     }
 
     @Test
-    fun disconnectedTraderRecoveryAfterCsv() {
+    fun disconnectedTraderRecoveryAfterCsv() = recovery(false)
+
+    @Test
+    fun compactTraderRecoveryAfterCsv() = recovery(true)
+
+    private fun recovery(compact: Boolean) {
         assumeTrue(System.getenv("LOCALPLEB_CORE_TEST") == "1")
         val bin = Path.of(requireNotNull(System.getenv("BITCOIN_BIN")))
         val home = Files.createTempDirectory("async-v6-")
@@ -61,7 +66,9 @@ class AsyncV6CoreTest {
             fun draft() = OrderRequest.create(members[0], members[2], listing, agent = true)
             val a = Journal()
             val m = Journal()
-            val order = runBlocking { a.initiate(draft(), asyncV6 = true) }
+            val order = runBlocking {
+                a.initiateOrder(draft(), asyncV6 = true, compact = compact)
+            }
             val mediator = OrderRequest.parse(order.rumor, members[2])
             runBlocking { m.prepareMediator(mediator) }
             val tree = checkNotNull(mediator.agentEscrow)

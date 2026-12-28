@@ -25,18 +25,17 @@ internal fun String.onChain(network: BitcoinNetwork): String {
 }
 
 internal fun NostrEnvelope.escrowNetwork(): BitcoinNetwork {
-    val fields = Json.parseToJsonElement(content).jsonObject
-    val network = BitcoinNetwork.entries.single { fields["Network"] == JsonPrimitive(it.id) }
+    val id = initField("Network")
+    val network = BitcoinNetwork.entries.single { id == JsonPrimitive(it.id) }
     network.requireSigning()
-    if (network != BitcoinNetwork.REGTEST) {
-        require(hasMediatedPolicy() && fields["Genesis"] == JsonPrimitive(network.genesis))
-    }
+    if (compactInit || network != BitcoinNetwork.REGTEST) require(hasMediatedPolicy())
+    if (network != BitcoinNetwork.REGTEST) require(initField("Genesis") == JsonPrimitive(network.genesis))
     return network
 }
 
 internal fun NostrEnvelope.validateInitial(body: String, session: String, network: BitcoinNetwork): String {
-    val terms = body.onChain(network)
-    require(content == initialContent(terms, session, createdAt, initialPublicNonce()))
+    val terms = body.onChain(network).wireTerms(compactInit)
+    require(content == initialContent(terms, session, createdAt, initialPubnonce(), compactInit))
     return initialKeyReference(terms, session, network)
 }
 

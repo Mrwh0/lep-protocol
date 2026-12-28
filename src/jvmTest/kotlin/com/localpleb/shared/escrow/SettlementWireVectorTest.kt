@@ -50,13 +50,13 @@ class SettlementWireVectorTest {
         assertEquals(network, order.network.id)
         val payment = order.readReply(messages.getValue("payment"))
         assertEquals(EscrowPhase.AWAITING_FUNDING, payment.phase)
-        val nonce = checkNotNull(payment.mediatorNonce)
+        val nonce = checkNotNull(payment.mediatorPubnonce)
         val funded = order.readReply(messages.getValue("funded"))
         val receipt = checkNotNull(funded.receipt)
         deposit.validate(order, receipt, mediated = false)
         fun update(name: String, phase: EscrowPhase, revision: Long): OrderUpdate {
             val next = order.readReply(messages.getValue(name))
-            assertEquals(nonce, next.mediatorNonce)
+            assertEquals(nonce, next.mediatorPubnonce)
             assertEquals(phase, next.phase)
             assertEquals(revision, next.revision)
             assertEquals(null, next.state?.error)
@@ -96,11 +96,11 @@ class SettlementWireVectorTest {
         assertFails { packet.checkTime(order.deadline) }
         assertEquals(SigningValidation(fulfillment.id, order.invitationId, order.deadline), auth.validation)
         val offer = order.initialOffer(plan)
-        packet.verifySeller(order, receipt, offer)
-        val round = AsyncRound(order, receipt)
-        round.verifiedParts(packet, auth)
-        assertFails { packet.copy(partialSignature = auth.mediatorPartial).verifySeller(order, receipt, offer) }
-        assertFails { round.verifiedParts(packet, auth.copy(mediatorPartial = packet.partialSignature)) }
+        packet.verifyFulfillment(order, receipt, offer)
+        val round = SellerLastSession(order, receipt)
+        round.verifiedPartialSigs(packet, auth)
+        assertFails { packet.copy(partialSig = auth.mediatorPartialSig).verifyFulfillment(order, receipt, offer) }
+        assertFails { round.verifiedPartialSigs(packet, auth.copy(mediatorPartialSig = packet.partialSig)) }
         assertEquals("escrow.release", release.type)
         val proof = checkNotNull(auth.validation)
         release.verify(order, messages.getValue("signed"), plan, proof)

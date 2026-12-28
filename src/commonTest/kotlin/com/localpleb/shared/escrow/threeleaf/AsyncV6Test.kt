@@ -78,10 +78,13 @@ class AsyncV6Test {
         val quote = RegtestQuote(order.rumor.id, tree.buyerKey, tree.sellerKey, tree.mediatorKey,
             tree.address, order.order.sats, tree.disputeBlocks)
         assertEquals(network, order.network)
+        assertTrue(order.compactWire && order.asyncV6)
+        assertTrue("\"pubnonce\":" in buyer.rumor.content && "\"amount_sat\":" in buyer.rumor.content)
         assertTrue(quote.address.startsWith(network.hrp + "1p"))
         val initial = EscrowState(EscrowPhase.AWAITING_FUNDING, null, null, null, emptyList(),
             "LEP-01", network.id, 1, true)
-        val contract = order.reply(OrderUpdate(1, quote, null, initial, mediatorNonce = nonce))
+        val contract = order.reply(OrderUpdate(1, quote, null, initial, mediatorPubnonce = nonce))
+        assertEquals("1", contract.tags.last().last())
         if (network == BitcoinNetwork.TESTNET3) {
             assertTrue(network.genesis in contract.content && network.genesis in buyer.rumor.content)
             assertFails { buyer.readReply(contract.copy(content = contract.content.replace(network.genesis, "00"))) }
@@ -96,7 +99,7 @@ class AsyncV6Test {
         val plan = order.releaseProposal(receipt, 2)
         val ready = order.reply(OrderUpdate(2, quote, receipt, EscrowState(EscrowPhase.FUNDED,
             null, null, null, listOf(EscrowAction.REFUND, EscrowAction.DISPUTE), "LEP-01", network.id, 1, true, true),
-            validation = order.initialValidation(plan), settlement = plan, mediatorNonce = nonce))
+            validation = order.initialValidation(plan), settlement = plan, mediatorPubnonce = nonce))
         val seller = OrderRequest.parse(receive(0, 1, buyer.rumor), members[2])
         val source = receive(2, 1, ready)
         val current = seller.readReply(source)
@@ -118,16 +121,16 @@ class AsyncV6Test {
         val rejected = packet.copy(type = SIGNED_REFUND).message(seller)
         assertFails { m.authorizeFulfillment(order, receipt, 2, rejected, nonce, keys[2]) }
         val contribution = receive(1, 2, packet.message(seller))
-        assertFails { m.authorizeFulfillment(order, receipt, 2, contribution, packet.publicNonce, keys[2]) }
+        assertFails { m.authorizeFulfillment(order, receipt, 2, contribution, packet.pubnonce, keys[2]) }
         assertFails { m.authorizeFulfillment(order, receipt.copy(index = 1), 2, contribution, nonce, keys[2]) }
         val auth = m.authorizeFulfillment(order, receipt, 2, contribution, nonce, keys[2])
         assertFails { m.authorizeFulfillment(order, receipt, 2, contribution, nonce, keys[2]) }
         val phase = EscrowPhase.FULFILLED
         val confirmed = OrderUpdate(3, quote, receipt, EscrowState(phase, members[1], null, null,
-            phase.actions() - EscrowAction.REFUND, "LEP-01", network.id, 1, true), mediatorNonce = nonce,
-            mediatorPartial = auth, validation = SigningValidation(contribution.id, packet.sessionId, packet.expiresAt))
+            phase.actions() - EscrowAction.REFUND, "LEP-01", network.id, 1, true), mediatorPubnonce = nonce,
+            mediatorPartialSig = auth, validation = SigningValidation(contribution.id, packet.sessionId, packet.expiresAt))
         val signed = receive(1, 0, contribution)
-        assertFails { a.release(buyer, order.reply(confirmed.copy(mediatorPartial = "00".repeat(32))), signed, keys[0]) }
+        assertFails { a.release(buyer, order.reply(confirmed.copy(mediatorPartialSig = "00".repeat(32))), signed, keys[0]) }
         val approved = receive(2, 0, order.reply(confirmed))
         val release = a.release(buyer, approved, signed, keys[0])
         assertTrue(!release.refund)

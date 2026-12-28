@@ -145,7 +145,7 @@ class TraderFallbackTest {
             assertFails { review.assemble(coin, first, second.copy(content = second.content + " ")) }
             assertFails { (if (review.refund) payout else refund).assemble(coin, first, second) }
         }
-        assertTrue(order.releaseProposal(receipt, 1).sellerSat == 98_692L)
+        assertTrue(order.releaseProposal(receipt, 1).payoutSat == 98_692L)
         assertEquals(98_514L, order.mediationPlan(receipt.copy(confirmations = 144), false)
             .let { coin.sats - it.mining - assertNotNull(it.service).sats })
     }

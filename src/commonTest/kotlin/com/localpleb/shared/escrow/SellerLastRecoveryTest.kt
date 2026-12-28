@@ -11,7 +11,12 @@ import kotlin.test.assertFalse
 
 class SellerLastRecoveryTest {
     @Test
-    fun restoreWithoutChatAndRecheckBothDelays() = runTest {
+    fun restoreWithoutChatAndRecheckBothDelays() = restore(false)
+
+    @Test
+    fun restoreCompactOrderWithoutChat() = restore(true)
+
+    private fun restore(compact: Boolean) = runTest {
         val keys = List(3) { generateRandomKeyPair().first }
         val members = keys.map { it.xOnlyPublicKey().value.toHexString() }
         val journal = object : NonceJournal {
@@ -19,7 +24,7 @@ class SellerLastRecoveryTest {
             override suspend fun take(binding: String): ByteArray = error("No signing session")
         }
         val draft = OrderRequest.direct(members[0], members[1], members[2], 100000, "Speaker")
-        val order = journal.initiate(draft, asyncV6 = true)
+        val order = journal.initiateOrder(draft, asyncV6 = true, compact = compact)
         val receipt = RegtestReceipt("ab".repeat(32), 1, 1, false, 101)
         fun coin(depth: Int) = FundingCoin("regtest", receipt.txid, 1, 100 + depth, depth,
             checkNotNull(order.agentEscrow).scriptPubKey, 100000)

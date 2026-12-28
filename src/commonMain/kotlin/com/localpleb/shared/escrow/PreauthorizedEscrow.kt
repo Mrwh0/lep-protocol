@@ -128,7 +128,7 @@ class Preauthorization(val terms: PreauthorizedEscrow, val funding: FundingCommi
         require(author in terms.members && message.content.length == 197)
         val value = message.content.substringAfter(':')
         terms.checkMessage(message, author, "nonce", "$context:$value")
-        validatePublicNonce(value)
+        validatePubnonce(value)
     }
 
     private fun role(account: String) = terms.members.indexOf(account).also { require(it >= 0) }
@@ -143,7 +143,7 @@ class Preauthorization(val terms: PreauthorizedEscrow, val funding: FundingCommi
         init {
             try {
                 val value = publicNonce(index, seed)
-                validatePublicNonce(value)
+                validatePubnonce(value)
                 message = terms.message(terms.members[index], "nonce", "$context:$value")
             } catch (failure: Throwable) {
                 close()

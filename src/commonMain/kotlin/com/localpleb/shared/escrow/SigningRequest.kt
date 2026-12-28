@@ -6,7 +6,7 @@ data class SigningRequest(
     val order: OrderRequest,
     val current: OrderUpdate,
     val proposal: NostrEnvelope,
-    val buyer: NostrEnvelope?,
+    val contribution: NostrEnvelope?,
     val refund: Boolean = current.acceptingRefund
 ) {
     val sourceId get() = proposal.id

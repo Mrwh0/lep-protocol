@@ -7,6 +7,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 private const val WORD_HEX = 8
@@ -101,7 +103,8 @@ data class SignedRelease(
     val refund get() = type == REFUND_ACCEPT || type == CLAIM_REFUND
     val mediated get() = type == CLAIM_REFUND || type == CLAIM_PAYOUT
     fun message(order: OrderRequest) = order.groupMessage(
-        if (type == CLAIM_PAYOUT) order.counterparty else order.initiator, proposalJson.encodeToString(this)
+        if (type == CLAIM_PAYOUT) order.counterparty else order.initiator,
+        (if (order.compactWire) compactJson else proposalJson).encodeToString(this)
     )
 
     fun verify(order: OrderRequest, rumor: NostrEnvelope, plan: ReleaseProposal, proof: SigningValidation) {
@@ -121,7 +124,9 @@ data class SignedRelease(
 
     companion object {
         fun parse(text: String): SignedRelease? = runCatching {
-            Json.decodeFromString<SignedRelease>(text).also {
+            val body = Json.parseToJsonElement(text).jsonObject
+            val codec = if ("type" in body) compactJson else Json
+            codec.decodeFromJsonElement<SignedRelease>(body).also {
                 require(it.type == RELEASE_TYPE || it.refund || it.mediated)
             }
         }.getOrNull()
@@ -142,12 +147,12 @@ fun SigningRequest.verifiedContribution(): SigningPacket {
     require(order.readReply(proposal) == current && current.state?.requestedBy == order.counterparty)
     val coin = requireNotNull(current.receipt)
     val plan = order.releaseProposal(coin, current.revision - 1, current.acceptingRefund)
-    val source = requireNotNull(buyer)
+    val source = requireNotNull(contribution)
     val signed = order.readPacket(source, plan)
     require(current.validation == SigningValidation(source.id, signed.sessionId, signed.expiresAt))
     signed.checkTime()
-    signed.verifySeller(order, coin, order.initialOffer(plan))
-    if (order.asyncV6) AsyncRound(order, coin).verifiedParts(signed, current)
+    signed.verifyFulfillment(order, coin, order.initialOffer(plan))
+    if (order.asyncV6) SellerLastSession(order, coin).verifiedPartialSigs(signed, current)
     return signed
 }
 
@@ -163,10 +168,10 @@ suspend fun NonceJournal.release(
     val coin = requireNotNull(current.receipt)
     val plan = order.releaseProposal(coin, fulfilled.revision, fulfilled.refund)
     val signature = if (order.asyncV6) {
-        val round = AsyncRound(order, coin)
-        val nonces = round.nonces(fulfilled)
-        val parts = round.verifiedParts(fulfilled, current)
-        round.combine(nonces, listOf(round.signOnce(0, this, identity, nonces)) + parts)
+        val round = SellerLastSession(order, coin)
+        val pubnonces = round.pubnonces(fulfilled)
+        val partialSigs = round.verifiedPartialSigs(fulfilled, current)
+        round.aggregatePartialSigs(pubnonces, listOf(round.signOnce(0, this, identity, pubnonces)) + partialSigs)
     } else {
         val partial = consume(order, coin, order.initialOffer(plan), fulfilled, identity)
         order.aggregateRelease(coin, plan, fulfilled, partial)
