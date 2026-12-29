@@ -90,7 +90,7 @@ funds. An order can start in a private conversation; no product is required.
 - [LEP-02: cooperative settlement](docs/protocol/LEP-02.md)
 - [LEP-03: reviewed disputes](docs/protocol/LEP-03.md)
 - [OpenAPI reference](docs/protocol/openapi-v3.yaml) and [examples](docs/protocol/examples)
-- [Private ratings pilot](docs/protocol/private-ratings.md)
+- [Public NIP-85 trader ratings from private escrow outcomes](docs/protocol/private-ratings.md)
 
 ## Build
 

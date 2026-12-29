@@ -1,9 +1,11 @@
-# Cooperative vs. disputed escrow reputation (local pilot)
+# Cooperative vs. disputed escrow reputation
 
-**Opt-in local regtest only.** The operator configures a separate rating identity and pilot order list.
-Without both an issuer identity and an explicit pilot order list the bot must
-not publish. Without a pinned issuer the app makes no reputation requests.
-No CSV import, historical backfill by default or public reputation distribution.
+**Public totals, private evidence.** Gobot signs with its existing mediator
+Nostr identity. The operator enables publication explicitly. Automatic
+development mode enrolls new contracts at admission, never existing orders
+on replay or late settlement. A complete manual pilot list is an alternative.
+Neither mode assigns credit until the eligible settlement is confirmed.
+Without a trusted issuer the client makes no reputation request.
 
 ## Policy
 
@@ -30,7 +32,7 @@ cannot measure response time. No stars, new badges or placeholder scores.
   Example: 750 positive operations and 15 disputes lost = `98% / 765 trades`.
   This describes recorded outcomes, not the probability a trader is safe.
 
-LocalPleb can run both services. They do different jobs:
+The mediator verifies outcomes and signs the totals:
 
 | Party | Should know | Should not receive |
 | --- | --- | --- |
@@ -38,11 +40,9 @@ LocalPleb can run both services. They do different jobs:
 | Mediator | Participants, settlement, existing evidence and adjudication | New service-quality reports |
 | Marketplace and public relays | Rated key, issuer, policy and aggregate counts | Counterparties, order IDs, individual outcomes or evidence |
 
-These are access boundaries, not anonymity from the operator. A common
-administrator could correlate both services. Use a dedicated reputation
-signing identity, not an escrow spending key. Configure trusted issuers
-explicitly per market and network. A signature proves who made a statement,
-not whether the statement is true.
+These are access boundaries, not anonymity from the operator. Never use
+a wallet or escrow spending key to sign a rating. A signature proves who
+made a statement, not whether the underlying trades occurred.
 
 ## Why not publish one NIP-32 label per order?
 
@@ -62,8 +62,9 @@ is a regular event, not an addressable profile snapshot.
 
 ## Eligibility and outcomes
 
-Use the authenticated [LEP-01](LEP-01.md) initiation rumor ID as the
-order ID. Neither a listing ID nor an ordinary two-person Buy thread is
+Use the authenticated [LEP-01](LEP-01.md) `order_id` for v6. The separate
+`init_event_id` identifies the exact initiation. Only historical formats
+use the initiation rumor ID as the order ID. Neither a listing ID nor an ordinary two-person Buy thread is
 proof of a trade. Bind the two original traders, mediator, network,
 funding output and verified settlement. One funding transaction can fund
 several orders: distinguish outputs by transaction ID **and output index**.
@@ -87,7 +88,9 @@ Require a verified spend of the bound funding output on the active chain.
 Use the settlement policy's confirmation threshold, not a relay `OK` or a
 mediator decision alone. Suspend eligibility and remove contributions if
 the settlement is reorganized out. Recheck before reinstating; never count
-an order twice. Use one contribution per network, issuer, order and trader.
+an order twice. Resolve each eligible order exactly once across the same
+mediator's mailboxes. Ambiguous orders or incomplete settlement snapshots
+must not replace a complete aggregate.
 
 ## How to identify a dispute
 
@@ -108,8 +111,12 @@ Use [NIP-85](https://github.com/nostr-protocol/nips/blob/master/85.md)
 kind `30382` (trusted assertion about a user). The issuer signs once.
 The `d` tag is the rated trader's hex public key. `rank` is the integer
 positive percentage under this issuer's algorithm. The `localpleb_*`
-tags are proposed extensions, not standard NIP-85 fields. Use a separate
-service key per algorithm and network. Example unsigned event template:
+tags are application extensions, not standard NIP-85 fields. A single
+writer combines eligible Regtest and Testnet3 outcomes for the same trader.
+The network selects the settlement verifier, not the rating identity.
+Future chain exclusions belong in the mediator's eligibility policy.
+Do not prefix `d` with a network or add a network tag.
+Example unsigned event template:
 
 ```json
 {
@@ -129,25 +136,27 @@ service key per algorithm and network. Example unsigned event template:
 - When the last contribution is reversed, replace the assertion with zero
   counts and **omit** `rank`. The client hides it instead of showing 0%.
   Zero positives and one negative, in contrast, is a real rank of 0.
-- The pilot rebuilds from verified LEP settlements after a successful
-  Core refresh, never from the CSV's final status alone. Only validated
-  mediated claims have an award. The signed claim's refund flag selects
-  the winner. Local pilot order selection is a test fixture, not a fair
-  production sampling policy. Never trust its issuer on a public network.
-- Every minute the local issuer checks its loopback assertions, retries a
-  pending signed event and replaces changed scores. Refresh unchanged
-  assertions after 15 days. The client hides assertions after 30 days.
-  The pilot's 32-order limit gives at most 64 subjects, so one bounded
-  issuer page suffices. Use a fresh dedicated issuer per pilot.
+- The mediator rebuilds totals from verified settlements, never CSV
+  status or the previous public score. Its periodic worker reconciles
+  every minute and renews unchanged assertions after 15 days.
+- `Reputation.sign` and `latestAssertions` implement the shared codec
+  and signed replacement ordering. Callers must also enforce the public
+  profile: exactly the two-element tags shown above, no duplicates, no
+  self-rating, canonical unsigned decimal counts and a bare lowercase
+  64-hex trader key. Reject future assertions and hide snapshots aged
+  30 days or more. A withdrawal still outranks older scored events.
 
-## Future public distribution (not enabled)
+## Public distribution
 
 - Send the **same signed event** (same ID and signature) to every configured
   public reputation relay, not just LocalPleb's. Retry only missing relay
-  acknowledgments. Do not use private inbox lists for distribution. Local
-  regtest must never send anything to public relays.
-- Query kind `30382` with trusted `authors` and a batch of `#d` keys from
-  the graph-owned feed. Verify issuer, signature, ID, policy, subject,
+  acknowledgments. Do not use private inbox lists for distribution.
+  Keep disposable fixtures on isolated relays.
+- LocalPleb requests kind `30382` with the trusted issuer in `authors`
+  alongside the product filter on the marketplace WebSocket. A product's
+  time cursor must not exclude an older current rating. Verify signatures
+  lazily for displayed traders, sharing results across their listings.
+  Check issuer, signature, ID, policy, subject,
   nonnegative integer counts and recomputed rank before display. Deduplicate
   by event ID. For the same issuer and subject keep the newest valid
   `created_at`, breaking ties by lowest lexical event ID. Never add snapshots
@@ -168,12 +177,11 @@ service key per algorithm and network. Example unsigned event template:
   Paid self-trades between different keys, coordinated refunds, selective
   participation, key resets and a dishonest issuer remain possible. Quarantine
   suspicious clusters for review, not automatic punishment.
-- Isolate regtest from any real market. Never count fixtures, old orders
+- Development scores are not proof of real-money volume. Never count fixtures, old orders
   without consent or records from another issuer. Losing a key does not
   transfer reputation. Suspend a compromised issuer until explicitly retrusted.
-- Do not write private case details to the current plaintext CSV, application logs,
-  analytics, public events or crash reports. Before implementation, agree on
-  encrypted storage, authorized readers, backups, retention and withdrawal.
+- Do not write private case details to CSV, application logs, analytics,
+  public events or crash reports. Protect the encrypted mailbox and backups.
   Keep enough private state to correct aggregates after reorgs or appeals.
   A retained receipt, public snapshot or encrypted relay copy cannot be
   promised erased.
@@ -191,6 +199,6 @@ service key per algorithm and network. Example unsigned event template:
 | Same listing, different buyer | Separate orders; no prior case disclosed |
 | Replayed wrap, wrong author, old snapshot, chain reorg | No duplicate or stale contribution |
 
-Before public deployment decide on minimum cohort sizes, anti-wash-trading
+Before real-money deployment decide on minimum cohort sizes, anti-wash-trading
 rules, revocation and how to report issuer outages. A failed chain lookup
 cannot produce a new verified snapshot; previous public copies can remain.
